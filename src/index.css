@@ -87,3 +87,9 @@ tr.me td { color: var(--gold); }
 
 .tutorial { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; border-color: var(--gold); }
 .tutorial p { margin: 0; }
+
+.finance h3, .finance h4, .finance dl { margin: 0; }
+.finance dd { margin: 0; }
+.finance p { margin: 4px 0 0; }
+.top .stat small { font-size: 11px; white-space: nowrap; }
+button.warning { color: var(--ink); border-color: var(--red); background: #482a20; }

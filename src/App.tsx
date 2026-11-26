@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { turnLabel } from './engine/disciple';
+import { forecastMonth } from './engine/economy';
 import { ORIGINS, clearAutoSave, listSaves, loadGame, migrateSave, newGame, saveGame } from './engine/game';
 import { activateGameData, validateMod, type GameMod } from './engine/gameData';
 import { advanceTurn } from './engine/turn';
@@ -8,6 +9,7 @@ import { refreshAuction, sectTitle } from './engine/world';
 import { GameCtx } from './ui/common';
 import { DiscipleDrawer, Disciples } from './ui/Disciples';
 import { Buildings, Decisions, Graveyard, Jianghu, Library, Log, Overview, Recruit, Storage, Tournament, Wars } from './ui/Panels';
+import { MonthlyChange } from './ui/Finance';
 import { Yearbook } from './ui/Yearbook';
 
 const TABS = { 总览: Overview, 弟子: Disciples, 招徒: Recruit, 藏经阁: Library, 建筑: Buildings, 仓库坊市: Storage, 江湖: Jianghu, 武林大会: Tournament, 纪事: Log, 战事: Wars, 奇遇: Decisions, 年鉴: Yearbook, 英灵殿: Graveyard };
@@ -96,14 +98,15 @@ export default function App() {
   const month = Math.floor(g.turn / 3);
   const tip = month < TUTORIAL.length && g.tutorialDismissed <= month && TUTORIAL[month];
   const Panel = TABS[tab];
+  const forecast = forecastMonth(g);
   return <GameCtx.Provider value={{ g, act, openDisciple: setDrawer }}>
     <div className="app">
       <div className="top">
         <span className="title">{g.sectName}</span>
         <span className="tag gold">{sectTitle(g.fame)}</span>
         <span className="stat">时节<b>{turnLabel(g.turn)}</b></span>
-        <span className="stat">银两<b>{g.res.silver}</b></span>
-        <span className="stat">粮食<b className={g.res.grain < 30 ? 'red' : ''}>{g.res.grain}</b></span>
+        <span className="stat">银两<b>{g.res.silver} <MonthlyChange net={forecast.net} /></b></span>
+        <span className="stat">粮食<b>{g.res.grain} <MonthlyChange net={forecast.grain.net} /></b></span>
         <span className="stat">药材<b>{g.res.herbs}</b></span>
         <span className="stat">精铁<b>{g.res.iron}</b></span>
         <span className="stat">声望<b>{g.fame}</b></span>

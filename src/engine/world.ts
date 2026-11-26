@@ -1,5 +1,4 @@
 import { BALANCE, MONTHS, REALMS, SECT_TITLES } from '../data/core';
-import { wageFor } from './economy';
 import { ITEMS } from '../data/items';
 import { GRADE_NAMES, SKILLS, SKILL_MAP } from '../data/skills';
 import { REGION_MAP, SECTS } from '../data/world';
@@ -226,8 +225,4 @@ export function yearSummary(g: GameState) {
   log(g, '系统', `—— ${yearLabel(g.turn)}终 —— 本派实力排名第 ${mine}，声望 ${g.fame}（${sectTitle(g.fame)}）`,
     ['【门派排行】', ...sr.map((s, i) => `${i + 1}. ${s.name}（${s.align}）实力${s.power} 声望${s.fame}`),
      '【高手榜前十】', ...hr.map((h, i) => `${i + 1}. ${h.d.name}（${h.sect}·${REALMS[h.d.realm].name}）战力${h.power}`)], true);
-}
-
-export function rankWage(g: GameState) {
-  return alive(g).reduce((s, d) => s + wageFor(d.rank, d.realm), 0);
 }

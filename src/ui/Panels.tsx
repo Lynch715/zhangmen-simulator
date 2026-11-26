@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BALANCE, ATTR_KEYS, ATTR_NAMES, BUILDINGS, BUILDING_IDS, MONTHS, XUN, REALMS, SECT_TITLES } from '../data/core';
-import { buildingCost, buildingEffect, maintenance } from '../engine/economy';
+import { buildingCost, buildingEffect, forecastUpgrade, maintenance } from '../engine/economy';
 import { ITEMS, ITEM_MAP } from '../data/items';
 import { GRADE_NAMES, GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { TRAIT_MAP } from '../data/traits';
@@ -11,8 +11,9 @@ import { chooseDecision, decisionActor, decisionBlock, decisionStep } from '../e
 import { preside, startRetreat } from '../engine/leadership';
 import { canDeclareWar, declareWar, demandManual } from '../engine/war';
 import type { LogKind } from '../engine/types';
-import { alive, auctionOpen, capacity, grainPrice, heroRanking, libraryCap, marketPrice, playerAlign, rankWage, sectRanking, sectTitle } from '../engine/world';
+import { alive, auctionOpen, capacity, grainPrice, heroRanking, libraryCap, marketPrice, playerAlign, sectRanking, sectTitle } from '../engine/world';
 import { Bar, Realm, attrColor, useGame } from './common';
+import { Finance, UpgradeReserve } from './Finance';
 
 // ===== 总览 =====
 export function Overview() {
@@ -41,6 +42,7 @@ export function Overview() {
       <div className="card"><div className="dim">门风（正邪）</div><div style={{ fontSize: 18 }} className={alignment === '正' ? 'blue' : alignment === '邪' ? 'red' : ''}>{alignment === '中' ? '中立' : alignment} {g.align}</div><Bar v={g.align + 100} max={200} color={g.align >= 0 ? 'var(--blue)' : 'var(--red)'} /></div>
       <div className="card"><div className="dim">武林大会</div><div style={{ fontSize: 18 }}>{toT === 0 ? '本旬举行！' : `${toT} 旬后`}</div><div className="faint">参赛：{g.tournamentEntrants.map(id => ds.find(d => d.id === id)?.name).filter(Boolean).join('、') || '未报名（在弟子详情中报名）'}</div></div>
     </div>
+    <Finance />
     <div className="grid g3">
       <div className="card">
         <h3 style={{ marginTop: 0 }}>门派概况</h3>
@@ -48,9 +50,6 @@ export function Overview() {
           <span>弟子</span><span>{ds.length} / {capacity(g)}</span>
           <span>境界分布</span><span>{REALMS.map((r, i) => ({ r, n: ds.filter(d => d.realm === i).length })).filter(x => x.n).map(x => `${x.r.name}${x.n}`).join(' ')}</span>
           <span>差事分布</span><span>{Object.entries(tasks).map(([k, n]) => `${k}${n}`).join(' ')}</span>
-          <span>每旬口粮</span><span>{ds.length}</span>
-          <span>每月月钱</span><span>{rankWage(g)} 两</span>
-          <span>建筑维护</span><span>{maintenance(g.buildings)} 两/月</span>
           <span>秘籍</span><span>{g.library.length} / {libraryCap(g)}</span>
           <span>累计</span><span>招收{g.stats.recruited} 突破{g.stats.breakthroughs} 胜{g.stats.battlesWon}负{g.stats.battlesLost} 亡故{g.stats.deaths} 叛离{g.stats.deserted}</span>
         </div>
@@ -136,6 +135,7 @@ export function Buildings() {
     </div>
     <div className="grid g4">{BUILDING_IDS.map(id => {
       const lv = g.buildings[id]; const c = buildingCost(id, lv); const b = BUILDINGS[id];
+      const upgrade = lv < BALANCE.maxBuildingLevel ? forecastUpgrade(g, id) : null;
       return <div className="card" key={id}>
         <div className="row"><span className="gold" style={{ fontSize: 16 }}>{id}</span><span className="sp" /><span>{lv}/{BALANCE.maxBuildingLevel}级</span></div>
         <div className="dim" style={{ fontSize: 12, minHeight: 36 }}>{b.desc}</div>
@@ -143,9 +143,10 @@ export function Buildings() {
         {id === '丹房' && lv > 0 && <label className="row">炼丹配方 <select value={g.alchemyRecipe ?? ''} onChange={e => act(g => chooseAlchemy(g, e.target.value || undefined))}>
           <option value="">自动配方</option>{ITEMS.filter(it => it.craft?.herbs && it.grade <= lv).map(it => <option key={it.id} value={it.id}>{it.name}（药材 {it.craft?.herbs}）</option>)}
         </select></label>}
-        {lv < BALANCE.maxBuildingLevel ? <><div className="faint">下一级：{buildingEffect(id, lv + 1)}</div>
+        {upgrade ? <><div className="faint">下一级：{buildingEffect(id, lv + 1)}</div>
+          <UpgradeReserve {...upgrade} />
           <div className="row" style={{ marginTop: 6 }}><span className="dim">银{c.silver}{c.iron ? ` 铁${c.iron}` : ''}</span><span className="sp" />
-            <button disabled={g.res.silver < c.silver || g.res.iron < c.iron} onClick={() => act(g => upgradeBuilding(g, id))}>{lv ? '升级' : '建造'}</button></div></>
+            <button className={upgrade.monthsLeft < 2 ? 'warning' : undefined} disabled={g.res.silver < c.silver || g.res.iron < c.iron} onClick={() => act(g => upgradeBuilding(g, id))}>{lv ? '升级' : '建造'}</button></div></>
           : <div className="gold">已满级</div>}
       </div>;
     })}</div>
