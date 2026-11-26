@@ -5,14 +5,17 @@ import { GRADE_NAMES, GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { TRAIT_MAP } from '../data/traits';
 import { REGIONS } from '../data/world';
 import { canLearn, turnLabel } from '../engine/disciple';
-import { RES_PRICE, ally, buyItem, buySkill, chooseAlchemy, exchangeSkill, forgetSkill, gift, recruit, sellItem, sellRes, toggleEntrant, upgradeBuilding, visit } from '../engine/game';
+import { RES_PRICE, ally, buyGrain, buyItem, buySkill, chooseAlchemy, exchangeSkill, forgetSkill, gift, recruit, sellItem, sellRes, toggleEntrant, upgradeBuilding, visit } from '../engine/game';
+import { chooseDecision, decisionActor, decisionBlock, decisionStep } from '../engine/decisions';
+import { preside, startRetreat } from '../engine/leadership';
+import { canDeclareWar, declareWar, demandManual } from '../engine/war';
 import type { LogKind } from '../engine/types';
-import { alive, auctionOpen, capacity, heroRanking, libraryCap, marketPrice, playerAlign, rankWage, sectRanking, sectTitle } from '../engine/world';
+import { alive, auctionOpen, capacity, grainPrice, heroRanking, libraryCap, marketPrice, playerAlign, rankWage, sectRanking, sectTitle } from '../engine/world';
 import { Bar, Realm, attrColor, useGame } from './common';
 
 // ===== 总览 =====
 export function Overview() {
-  const { g } = useGame();
+  const { g, act } = useGame();
   const ds = alive(g);
   const t = sectTitle(g.fame);
   const alignment = playerAlign(g);
@@ -23,6 +26,13 @@ export function Overview() {
   for (const d of ds) { const k = d.expedition ? '历练中' : d.task.kind; tasks[k] = (tasks[k] ?? 0) + 1; }
   const sr = sectRanking(g);
   return <div className="grid" style={{ gap: 14 }}>
+    <div className="row">
+      {g.retreat ? <span className="gold">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span> : <>
+        <button disabled={g.turn < g.leadershipReady} onClick={() => act(startRetreat)}>闭关六旬</button>
+        <button disabled={g.turn < g.leadershipReady} onClick={() => act(preside)}>亲自坐镇</button>
+        {g.turn < g.leadershipReady && <span className="faint">再过 {g.leadershipReady - g.turn} 旬可亲理门务</span>}
+      </>}
+    </div>
     <div className="grid g4">
       <div className="card"><div className="dim">门派称号</div><div className="gold" style={{ fontSize: 18 }}>{t}</div>
         {nextT && <><Bar v={g.fame} max={nextT.fame} /><div className="faint">距「{nextT.name}」还需声望 {nextT.fame - g.fame}</div></>}</div>
@@ -116,6 +126,13 @@ export function Buildings() {
   const { g, act } = useGame();
   return <div>
     <h2>门派建筑</h2>
+    <div className="row">
+      {g.retreat ? <span className="gold">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span> : <>
+        <button disabled={g.turn < g.leadershipReady} onClick={() => act(startRetreat)}>闭关六旬</button>
+        <button disabled={g.turn < g.leadershipReady} onClick={() => act(preside)}>亲自坐镇</button>
+        {g.turn < g.leadershipReady && <span className="faint">再过 {g.leadershipReady - g.turn} 旬可亲理门务</span>}
+      </>}
+    </div>
     <div className="grid g4">{BUILDING_IDS.map(id => {
       const lv = g.buildings[id]; const c = buildingCost(id, lv); const b = BUILDINGS[id];
       return <div className="card" key={id}>
@@ -167,6 +184,10 @@ export function Storage() {
         <h3>货品</h3>
         <table><tbody>{g.market.items.map((id, i) => <tr key={i}><td>{ITEM_MAP[id].name}</td><td className="dim">{ITEM_MAP[id].desc}</td><td>{marketPrice(g, ITEM_MAP[id].price)}两</td>
           <td><button className="small" onClick={() => act(g => buyItem(g, i))}>购买</button></td></tr>)}</tbody></table>
+        <div className="row"><span>购粮 {grainPrice(g)} 两/单位</span>
+          {g.turn < g.grainScarcityUntil && <span className="red">灾荒涨价</span>}
+          <button className="small" onClick={() => act(g => buyGrain(g, 50))}>买 50 粮</button>
+        </div>
         <h3>冬月拍卖会</h3>
         {auctionOpen(g) ? <table><tbody>{g.auction.items.map((id, index) => <tr key={id}>
           <td className="gold">{ITEM_MAP[id].name}</td><td>{ITEM_MAP[id].desc}</td><td>{marketPrice(g, ITEM_MAP[id].price)}两</td>
@@ -210,13 +231,15 @@ export function Jianghu() {
                 <select value={sel[r.id] ?? ''} onChange={e => setSel({ ...sel, [r.id]: e.target.value })}>
                   <option value="">派谁拜山…</option>{ds.map(d => <option key={d.id} value={d.id}>{d.name}·{REALMS[d.realm].name}</option>)}</select>
                 <button className="small" disabled={!sel[r.id] || g.turn < r.cooldown} onClick={() => act(g => visit(g, r.id, sel[r.id]))}>切磋</button>
+                <button className="small" disabled={!!canDeclareWar(g, r)} title={canDeclareWar(g, r)}
+                  onClick={() => { if (confirm(`向${r.name}宣战？双方各遣五人进行生死战。`)) act(g => declareWar(g, r.id)); }}>宣战</button>
                 {r.allied && <select value="" onChange={e => e.target.value && act(g => exchangeSkill(g, r.id, e.target.value))}>
                   <option value="">求取武学…</option>{r.skills.filter(s => !g.library.includes(s)).map(s => <option key={s} value={s}>{SKILL_MAP[s].name}（{Math.round(GRADE_PRICE[SKILL_MAP[s].grade] * 0.6)}两）</option>)}</select>}
               </div></td>
             </tr>;
           })}</tbody></table>
       </div>
-      <p className="faint">关系 ≥60 可结盟；盟友可求取武学抄本。拜山切磋每派半年一次（6旬冷却）。正邪对立的门派关系会逐月恶化。</p>
+      <p className="faint">关系 ≥60 可结盟；盟友可求取武学抄本。拜山切磋每派间隔 6 旬。宣战须关系 ≤ -60 且两边各有五人可出战。正邪对立的门派关系会逐月恶化。</p>
     </div>
     <div className="grid g2">
       <div><h3>门派排行</h3><div className="card"><table><thead><tr><th>#</th><th>门派</th><th>正邪</th><th>实力</th><th>声望</th><th>人数</th></tr></thead>
@@ -263,7 +286,7 @@ export function Tournament() {
 }
 
 // ===== 日志 =====
-const KINDS: LogKind[] = ['系统', '修炼', '研习', '劳作', '历练', '战斗', '突破', '招徒', '江湖', '大会', '经营', '人事'];
+const KINDS: LogKind[] = ['系统', '修炼', '研习', '劳作', '历练', '战斗', '突破', '招徒', '江湖', '大会', '经营', '人事', '战事', '奇遇'];
 export function Log() {
   const { g } = useGame();
   const [kinds, setKinds] = useState<Set<LogKind>>(new Set(KINDS));
@@ -298,5 +321,51 @@ export function Graveyard() {
     <div className="card"><table><thead><tr><th>姓名</th><th>身份</th><th>境界</th><th>享年</th><th>战绩</th><th>名望</th><th>结局</th></tr></thead>
       <tbody>{[...g.graveyard].reverse().map(d => <tr key={d.id} className="click" onClick={() => openDisciple(d.id)}><td>{d.name}</td><td>{d.rank}</td><td><Realm r={d.realm} /></td><td>{d.age}</td><td>{d.wins}胜{d.losses}负</td><td>{d.fame}</td><td className="dim">{d.history[0]}</td></tr>)}</tbody></table>
       {!g.graveyard.length && <p className="faint">尚无。</p>}</div>
+  </div>;
+}
+
+export function Wars() {
+  const { g, act } = useGame();
+  return <div className="grid">
+    <h2>战事</h2>
+    {g.wars.length === 0 && <p className="faint">尚无战事。可在江湖页向敌对门派宣战。</p>}
+    {[...g.wars].reverse().map(w => <div key={w.id} className="card">
+      <div className="row">
+        <strong>{turnLabel(w.turn)} · {w.defending ? '守山' : '出战'} · {w.rivalName}</strong>
+        <span className={w.won ? 'gold' : 'red'}>{w.won ? '胜' : '负'}</span>
+      </div>
+      {w.claimedSkill ? <p>已割得《{SKILL_MAP[w.claimedSkill].name}》</p> : w.concessions.some(id => !g.library.includes(id)) && <p>
+        <label className="row">割让一册秘籍
+          <select value="" onChange={e => e.target.value && act(g => demandManual(g, w.id, e.target.value))}>
+            <option value="">选择秘籍</option>
+            {w.concessions.filter(id => !g.library.includes(id)).map(id => <option key={id} value={id}>{SKILL_MAP[id].name}</option>)}
+          </select>
+        </label>
+      </p>}
+      <details className="log"><summary>查看完整战报</summary><pre>{w.detail.join('\n')}</pre></details>
+    </div>)}
+  </div>;
+}
+
+export function Decisions() {
+  const { g, act } = useGame();
+  return <div className="grid">
+    <h2>奇遇与门务</h2>
+    {g.decisions.length === 0 && <p className="faint">暂无待决之事。</p>}
+    {g.decisions.map(p => {
+      const step = decisionStep(p);
+      const actor = decisionActor(g, p);
+      const why = decisionBlock(g, p);
+      if (!step) return null;
+      return <div key={p.id} className="card">
+        <div className="row"><strong className="gold">{step.title}</strong><span>{p.kind} · {actor?.name}</span>
+          <span className="sp" /><span className="dim">余 {Math.max(0, p.expires - g.turn)} 旬</span></div>
+        <p>{step.text}</p>
+        {why && <p className="red">{why}</p>}
+        <div className="row">{step.options.map((o, i) =>
+          <button key={o.label} disabled={!!why || !!g.retreat} onClick={() => act(g => chooseDecision(g, p.id, i))}>{o.label}</button>
+        )}</div>
+      </div>;
+    })}
   </div>;
 }

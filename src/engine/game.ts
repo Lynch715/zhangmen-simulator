@@ -4,11 +4,12 @@ import { GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { SECTS } from '../data/world';
 import { addHistory, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
+import { detachRelations } from './relations';
 import { clamp, randInt } from './rng';
 import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
-import { alive, auctionOpen, capacity, genRival, libraryCap, log, marketPrice, playerAlign, refreshAuction, refreshCandidates, refreshMarket, trimLogDetails } from './world';
+import { alive, auctionOpen, capacity, genRival, grainPrice, libraryCap, log, marketPrice, playerAlign, refreshAuction, refreshCandidates, refreshMarket, trimLogDetails } from './world';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export const ORIGINS: Record<Alignment, { label: string; desc: string; skills: string[]; library: string[]; align: number }> = {
   正: { label: '玄门正宗', desc: '道家传承，纯阳功配清风剑法，正道中人多有好感。', skills: ['chunyang', 'qingfeng', 'tiyun'], library: ['chunyang', 'qingfeng', 'tiyun', 'tuna', 'jichujian', 'luohan'], align: 40 },
@@ -23,7 +24,7 @@ export function newGame(sectName: string, leaderName: string, origin: Alignment,
     res: { silver: origin === '中' ? 800 : 500, grain: 300, herbs: 30, iron: 20 },
     items: { jinchuang: 3, peiyuan: 1 },
     buildings: Object.fromEntries(BUILDING_IDS.map(b => [b, 0])) as Record<BuildingId, number>,
-    library: [...o.library], disciples: [], graveyard: [], candidates: [], rivals: [], log: [], tournaments: [],
+    library: [...o.library], disciples: [], graveyard: [], candidates: [], rivals: [], log: [], tournaments: [], wars: [], warPenaltyUntil: 0, relations: [], decisions: [], completedQuests: [], grainScarcityUntil: 0, leadershipReady: 0,
     tournamentEntrants: [], auction: { year: 0, items: [] }, market: { skills: [], items: [] },
     stats: { recruited: 0, breakthroughs: 0, battlesWon: 0, battlesLost: 0, deaths: 0, deserted: 0 }, nextId: 1,
   };
@@ -68,6 +69,7 @@ export function recruit(g: GameState, idx: number) {
 export function dismiss(g: GameState, id: string) {
   const d = g.disciples.find(x => x.id === id);
   if (!d || d.rank === '掌门') return fail('不可');
+  detachRelations(g, d);
   g.disciples = g.disciples.filter(x => x !== d);
   g.tournamentEntrants = g.tournamentEntrants.filter(x => x !== id);
   for (const o of alive(g)) o.loyalty = clamp(o.loyalty - 2, 0, 100);
@@ -141,6 +143,18 @@ export function buyItem(g: GameState, idx: number, auction = false) {
   log(g, '经营', `于${auction ? '拍卖会' : '坊市'}购得${it.name}，花费${price}两。`);
   return `购得${it.name}`;
 }
+export function buyGrain(g: GameState, amount: number) {
+  if (g.buildings['坊市'] < 1) return fail('尚未建成坊市');
+  if (!Number.isSafeInteger(amount) || amount <= 0) return fail('数量无效');
+  const cost = grainPrice(g) * amount;
+  if (g.res.silver < cost) return fail(`银两不足（需 ${cost} 两）`);
+  g.res.silver -= cost;
+  g.res.grain += amount;
+  const text = `从坊市购粮 ${amount}，花费 ${cost} 两。`;
+  log(g, '经营', text);
+  return text;
+}
+
 export function sellItem(g: GameState, id: string) {
   const it = ITEM_MAP[id];
   if (!(g.items[id] > 0)) return fail('无此物');
@@ -275,6 +289,16 @@ export function migrateSave(raw: unknown): GameState | null {
     g.auction = { year: 0, items: [] };
     g.version = 3;
     refreshAuction(g);
+  }
+  if (g.version === 3) {
+    g.relations = [];
+    g.wars = [];
+    g.warPenaltyUntil = 0;
+    g.decisions = [];
+    g.completedQuests = [];
+    g.grainScarcityUntil = 0;
+    g.leadershipReady = 0;
+    g.version = 4;
   }
   return g;
 }

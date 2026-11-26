@@ -4,6 +4,9 @@ import { SKILL_MAP } from '../data/skills';
 import { REGION_MAP } from '../data/world';
 import { addHistory, cultivateRate, learnRate, mainNeigong, maxNeili, traitMod, turnLabel } from './disciple';
 import { die, expeditionTurn, levelUps } from './expedition';
+import { expireDecisions, offerSectEvent } from './decisions';
+import { finishRetreat, retreatTurn } from './leadership';
+import { detachRelations, masterBreakthrough, monthlyRelations, rivalTraining } from './relations';
 import { chance, clamp, pick, randInt, weighted } from './rng';
 import { runTournament } from './tournament';
 import type { Disciple, GameState } from './types';
@@ -15,20 +18,21 @@ export function advanceTurn(g: GameState) {
   if (g.gameOver) return;
   const xun = g.turn % 3;
   const ds = alive(g);
+  const trained = new Set<string>();
   const prod = { grain: 0, silver: 0, herbs: 0, iron: 0 };
 
   // —— 传功加成：skillId -> 最高加成
-  const teach: Record<string, { bonus: number; level: number; name: string }> = {};
+  const teach: Record<string, { bonus: number; level: number; id: string }> = {};
   for (const d of ds) {
     if (d.task.kind !== '传功' || !d.task.skillId || d.expedition || d.injury >= 80) continue;
     const s = d.skills.find(x => x.id === d.task.skillId);
     if (!s) continue;
     const bonus = 0.3 + s.level * 0.06 + d.attrs.wuxing / 200;
-    if (!teach[s.id] || teach[s.id].bonus < bonus) teach[s.id] = { bonus, level: s.level, name: d.name };
+    if (!teach[s.id] || teach[s.id].bonus < bonus) teach[s.id] = { bonus, level: s.level, id: d.id };
   }
 
   for (const d of ds) {
-    if (!d.alive) continue;
+    if (!d.alive || retreatTurn(g, d)) continue;
     // 历练中
     if (d.expedition) { expeditionTurn(g, d); continue; }
     let kind = d.task.kind;
@@ -38,6 +42,7 @@ export function advanceTurn(g: GameState) {
     const labor = 1 + traitMod(d, 'labor');
     switch (kind) {
       case '修炼': {
+        trained.add(d.id);
         const r = cultivateRate(g, d).value;
         d.cultivation += r;
         d.neili = Math.min(maxNeili(d), d.neili + Math.round(maxNeili(d) * 0.15));
@@ -52,7 +57,10 @@ export function advanceTurn(g: GameState) {
         if (!s) { s = { id: def.id, level: 0, progress: 0 }; d.skills.push(s); }
         if (s.level >= def.maxLevel) { d.task = { kind: '修炼' }; log(g, '研习', `${d.name}的《${def.name}》已练至顶层，改为修炼。`); break; }
         const t = teach[def.id];
-        const bonus = t && t.name !== d.name && t.level > s.level ? t.bonus : 0;
+        trained.add(d.id);
+        const master = ds.find(m => m.id === d.masterId && m.alive && !m.expedition && m.injury < 80);
+        const mentorBonus = master?.skills.some(skill => skill.id === def.id && skill.level > 0) ? 0.4 : 0;
+        const bonus = Math.max(mentorBonus, t && t.id !== d.id && t.level > s.level ? t.bonus : 0);
         s.progress += learnRate(g, d, def, bonus);
         d.cultivation += 4;
         levelUps(g, d);
@@ -82,6 +90,8 @@ export function advanceTurn(g: GameState) {
     d.stamina = clamp(d.stamina + TASKS[kind].stamina + (kind === '休养' ? 0 : 3), 0, 100);
     d.injury = clamp(d.injury - 2, 0, 100);
   }
+
+  rivalTraining(g, trained);
 
   // —— 突破
   for (const d of alive(g)) tryBreakthrough(g, d);
@@ -133,6 +143,7 @@ export function advanceTurn(g: GameState) {
     if (d.loyalty < 15 && !d.expedition && chance(g, 0.12)) {
       log(g, '人事', `${d.name}对门派心灰意冷，留书出走！`, undefined, true);
       d.alive = false; addHistory(g, d, '叛出师门');
+      detachRelations(g, d);
       g.disciples = g.disciples.filter(x => x !== d);
       g.tournamentEntrants = g.tournamentEntrants.filter(x => x !== d.id);
       g.stats.deserted++;
@@ -140,13 +151,20 @@ export function advanceTurn(g: GameState) {
   }
 
   // —— 月度世界
-  if (xun === 2) monthlyWorld(g);
+  if (xun === 2) {
+    monthlyRelations(g);
+    monthlyWorld(g);
+    offerSectEvent(g, false);
+  }
   if (g.turn % 36 === TOURNAMENT_TURN) runTournament(g);
 
   // —— 年终
   if (g.turn % 36 === 35) yearEnd(g);
 
   g.turn++;
+  finishRetreat(g);
+  expireDecisions(g);
+  if (g.turn % 36 === 0 && !g.gameOver) offerSectEvent(g, true);
   // —— 新月：招徒、坊市
   if (g.turn % 3 === 0) { refreshCandidates(g); refreshMarket(g); refreshAuction(g); }
 }
@@ -169,6 +187,7 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
     g.fame += d.realm * d.realm * 8;
     g.stats.breakthroughs++;
     log(g, '突破', `${d.name}冲破瓶颈，晋入【${REALMS[d.realm].name}】之境！（成功率${Math.round(p * 100)}%）`, undefined, d.realm >= 2);
+    masterBreakthrough(g, d);
     addHistory(g, d, `突破至${REALMS[d.realm].name}`);
   } else {
     d.bottleneck++;

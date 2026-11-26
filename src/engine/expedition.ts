@@ -5,6 +5,8 @@ import { SKILLS, SKILL_MAP } from '../data/skills';
 import { EVENTS, REGION_MAP, type EventDef } from '../data/world';
 import { addHistory, genDisciple, maxNeili, traitMod } from './disciple';
 import { applyAftermath, fight, toFighter } from './combat';
+import { offerQuest } from './decisions';
+import { detachRelations, expeditionFriend } from './relations';
 import { chance, clamp, pick, rand, randInt, randRange, weighted } from './rng';
 import type { Disciple, GameState } from './types';
 import { capacity, gradeLabel, libraryCap, log, makeCandidate, alive } from './world';
@@ -15,7 +17,7 @@ export function expeditionTurn(g: GameState, d: Disciple) {
   const luck = 1 + d.attrs.fuyuan / 100 + traitMod(d, 'luckEvent');
   const pool = EVENTS.filter(e => (e.minDanger ?? 1) <= region.danger);
   const ev = weighted(g, pool, e => e.weight * (region.bias[e.id] ?? 1) * (e.lucky ? luck : 1));
-  resolveEvent(g, d, ev, region.danger, region.name);
+  if (!offerQuest(g, d, region.id)) resolveEvent(g, d, ev, region.danger, region.name);
   exp.remaining--;
   if (d.alive && exp.remaining <= 0) {
     // 特产
@@ -50,7 +52,10 @@ function resolveEvent(g: GameState, d: Disciple, ev: EventDef, danger: number, r
     g.nextId--; // 临时对象不占用 id
     foe.name = eDef.name;
     const A = toFighter(d), B = toFighter(foe, eDef.mult);
+    const friend = expeditionFriend(g, d);
+    if (friend) A.damageBonus = 0.15;
     const r = fight(g, A, B, fill(ev.text, d, regionName, eDef.name));
+    if (friend) r.log.splice(1, 0, `${friend.name}从旁掩护，${d.name}伤害 +15%。`);
     applyAftermath(d, A, r.hpRatio[0], true);
     detail = r.log;
     if (r.winner === 0) {
@@ -77,19 +82,20 @@ function resolveEvent(g: GameState, d: Disciple, ev: EventDef, danger: number, r
   if (ev.lucky || ev.combat) addHistory(g, d, text);
 }
 
-function applyOut(g: GameState, d: Disciple, o: EventDef['out'], danger: number): string[] {
+export function applyOut(g: GameState, d: Disciple, o: EventDef['out'], danger: number): string[] {
   const m = 0.6 + danger * 0.4;
   const res: string[] = [];
+  const signed = (v: number) => v >= 0 ? `+${v}` : String(v);
   const sc = (r: [number, number]) => Math.round(randRange(g, r) * m);
-  if (o.silver) { const v = sc(o.silver); g.res.silver = Math.max(0, g.res.silver + v); res.push(`银两${v >= 0 ? '+' : ''}${v}`); }
-  if (o.herbs) { const v = sc(o.herbs); g.res.herbs += v; res.push(`药材+${v}`); }
-  if (o.iron) { const v = sc(o.iron); g.res.iron += v; res.push(`精铁+${v}`); }
-  if (o.grain) { const v = sc(o.grain); g.res.grain += v; res.push(`粮食+${v}`); }
-  if (o.fame) { const v = sc(o.fame); g.fame += v; d.fame += v; res.push(`声望+${v}`); }
+  if (o.silver) { const v = Math.max(-g.res.silver, sc(o.silver)); g.res.silver += v; res.push(`银两${signed(v)}`); }
+  if (o.herbs) { const v = Math.max(-g.res.herbs, sc(o.herbs)); g.res.herbs += v; res.push(`药材${signed(v)}`); }
+  if (o.iron) { const v = Math.max(-g.res.iron, sc(o.iron)); g.res.iron += v; res.push(`精铁${signed(v)}`); }
+  if (o.grain) { const v = Math.max(-g.res.grain, sc(o.grain)); g.res.grain += v; res.push(`粮食${signed(v)}`); }
+  if (o.fame) { const v = sc(o.fame); g.fame = Math.max(0, g.fame + v); d.fame = Math.max(0, d.fame + v); res.push(`声望${signed(v)}`); }
   if (o.cultivation) { const v = sc(o.cultivation); d.cultivation += v; res.push(`修为+${v}`); }
-  if (o.injury) { const v = randRange(g, o.injury); d.injury = clamp(d.injury + v, 0, 100); res.push(`伤势+${v}`); }
-  if (o.mood) { const v = randRange(g, o.mood); d.mood = clamp(d.mood + v, 0, 100); }
-  if (o.align) { g.align = clamp(g.align + o.align, -100, 100); }
+  if (o.injury) { const v = randRange(g, o.injury); d.injury = clamp(d.injury + v, 0, 100); res.push(`伤势${signed(v)}`); }
+  if (o.mood) { const v = randRange(g, o.mood); d.mood = clamp(d.mood + v, 0, 100); res.push(`心情${signed(v)}`); }
+  if (o.align) { const before = g.align; g.align = clamp(g.align + o.align, -100, 100); res.push(`正邪${signed(g.align - before)}`); }
   if (o.learn) {
     const s = d.skills.find(x => x.level < SKILL_MAP[x.id].maxLevel);
     if (s) { const v = randRange(g, o.learn); s.progress += v; res.push(`${SKILL_MAP[s.id].name}进度+${v}`); levelUps(g, d); }
@@ -147,6 +153,7 @@ export function levelUps(g: GameState, d: Disciple) {
 
 export function die(g: GameState, d: Disciple, reason: string) {
   d.alive = false;
+  detachRelations(g, d, true);
   addHistory(g, d, reason);
   g.graveyard.push(d);
   g.disciples = g.disciples.filter(x => x !== d);

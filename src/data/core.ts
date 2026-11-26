@@ -20,7 +20,7 @@ export const REALMS = [
   { name: '不入流', need: 200, base: 0.85, mult: 1.0, hp: 60, neili: 20, life: 0 },
   { name: '三流', need: 800, base: 0.7, mult: 1.25, hp: 120, neili: 50, life: 5 },
   { name: '二流', need: 2500, base: 0.55, mult: 1.6, hp: 220, neili: 100, life: 8 },
-  { name: '一流', need: 8100, base: 0.4, mult: 2.05, hp: 350, neili: 180, life: 10 },
+  { name: '一流', need: 8000, base: 0.4, mult: 2.05, hp: 350, neili: 180, life: 10 },
   { name: '绝顶', need: 36000, base: 0.28, mult: 2.6, hp: 500, neili: 300, life: 15 },
   { name: '宗师', need: 45000, base: 0.16, mult: 3.3, hp: 660, neili: 480, life: 20 },
   { name: '大宗师', need: Infinity, base: 0, mult: 4.2, hp: 850, neili: 750, life: 30 },
@@ -66,7 +66,7 @@ export const MAX_BUILDING_LEVEL = 10;
 export const SPARRING_PER_LEVEL = 3;
 export const DEFENSE_PER_LEVEL = 5;
 export const AUCTION_MONTH = 10; // 冬月
-export const MARKET_INCOME = 14;
+export const MARKET_INCOME = 16;
 export const wageFor = (rank: Rank, realm: number) => Math.round(RANKS[rank].wage * (1 + 0.2 * realm));
 export const maintenance = (b: Record<BuildingId, number>) => Math.round(Object.values(b).reduce((s, lv) => s + Math.pow(lv, 1.6) * 5, 0));
 export const RANK_LOYALTY: Record<Rank, number> = { 掌门: 50, 长老: 20, 亲传: 14, 内门: 7, 外门: 0 };

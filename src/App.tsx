@@ -6,9 +6,9 @@ import type { Alignment, GameState } from './engine/types';
 import { sectTitle } from './engine/world';
 import { GameCtx } from './ui/common';
 import { DiscipleDrawer, Disciples } from './ui/Disciples';
-import { Buildings, Graveyard, Jianghu, Library, Log, Overview, Recruit, Storage, Tournament } from './ui/Panels';
+import { Buildings, Decisions, Graveyard, Jianghu, Library, Log, Overview, Recruit, Storage, Tournament, Wars } from './ui/Panels';
 
-const TABS = { 总览: Overview, 弟子: Disciples, 招徒: Recruit, 藏经阁: Library, 建筑: Buildings, 仓库坊市: Storage, 江湖: Jianghu, 武林大会: Tournament, 纪事: Log, 英灵殿: Graveyard };
+const TABS = { 总览: Overview, 弟子: Disciples, 招徒: Recruit, 藏经阁: Library, 建筑: Buildings, 仓库坊市: Storage, 江湖: Jianghu, 武林大会: Tournament, 战事: Wars, 奇遇: Decisions, 纪事: Log, 英灵殿: Graveyard };
 type Tab = keyof typeof TABS;
 
 export default function App() {
@@ -20,9 +20,13 @@ export default function App() {
 
   const say = (s: string) => { setToast(s); clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(null), 2200); };
 
-  const act = useCallback((fn: (g: GameState) => string | void) => {
+  const act = useCallback((fn: (g: GameState) => string | void, timeAdvance = false) => {
     setG(prev => {
       if (!prev) return prev;
+      if (prev.retreat && !timeAdvance) {
+        setTimeout(() => say('✗ 掌门正在闭关，请先推进时日。'));
+        return prev;
+      }
       const next = structuredClone(prev);
       const r = fn(next);
       if (r) setTimeout(() => say(r.startsWith('×') ? '✗ ' + r.slice(1) : r));
@@ -31,12 +35,13 @@ export default function App() {
   }, []);
 
   const advance = (n: number) => act(g => {
-    const before = g.log.length;
+    const last = g.log.at(-1);
     for (let i = 0; i < n && !g.gameOver; i++) advanceTurn(g);
     saveGame(g);
-    const imp = g.log.slice(before).filter(l => l.important).length;
-    return `已至${turnLabel(g.turn)}，新纪事 ${g.log.length - before} 条${imp ? `（大事 ${imp}）` : ''}`;
-  });
+    const news = g.log.slice(last ? g.log.indexOf(last) + 1 : 0);
+    const imp = news.filter(l => l.important).length;
+    return `已至${turnLabel(g.turn)}，新纪事 ${news.length} 条${imp ? `（大事 ${imp}）` : ''}`;
+  }, true);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === ' ' && (e.target as HTMLElement).tagName !== 'INPUT') { e.preventDefault(); advance(1); } };
@@ -64,7 +69,7 @@ export default function App() {
         <SaveMenu g={g} onLoad={s => { setG(s); setDrawer(null); }} />
       </div>
       <div className="body">
-        <div className="nav">{(Object.keys(TABS) as Tab[]).map(t => <div key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</div>)}</div>
+        <div className="nav">{(Object.keys(TABS) as Tab[]).map(t => <div key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === '奇遇' && g.decisions.length > 0 ? ` (${g.decisions.length})` : ''}</div>)}</div>
         <div className="main">
           {g.gameOver && <div className="card red" style={{ marginBottom: 10 }}>{g.gameOver}</div>}
           <Panel />

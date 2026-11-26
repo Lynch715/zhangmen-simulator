@@ -1,0 +1,120 @@
+import { QUESTS, SECT_EVENTS } from '../data/quests';
+import type { DecisionOutcome, EventCondition } from '../data/quests';
+import { SKILL_MAP } from '../data/skills';
+import { ATTR_NAMES } from '../data/core';
+import { ITEM_MAP } from '../data/items';
+import { REGION_MAP } from '../data/world';
+import { addHistory } from './disciple';
+import { applyOut, die } from './expedition';
+import { chance, clamp, weighted } from './rng';
+import type { AttrKey, Disciple, GameState, PendingDecision } from './types';
+import { alive, leader, libraryCap, log } from './world';
+
+export function decisionStep(p: PendingDecision) {
+  return p.kind === '奇遇' ? QUESTS.find(q => q.id === p.eventId)?.steps[p.step] : SECT_EVENTS.find(e => e.id === p.eventId);
+}
+
+export function decisionActor(g: GameState, p: PendingDecision) {
+  return p.kind === '山门' ? leader(g) : alive(g).find(d => d.id === p.discipleId);
+}
+
+function unmet(g: GameState, d: Disciple, req?: EventCondition, region?: string) {
+  if (!req) return '';
+  if (req.region && req.region !== region) return `须在${REGION_MAP[req.region].name}历练`;
+  if (req.realm !== undefined && d.realm < req.realm) return '境界不足';
+  if (req.item && !(g.items[req.item] > 0)) return `须持有${ITEM_MAP[req.item].name}`;
+  for (const [attr, limit] of Object.entries(req.attrs ?? {})) {
+    const key = attr as AttrKey;
+    if (d.attrs[key] < limit) return `${ATTR_NAMES[key]}至少须为 ${limit}`;
+  }
+  return '';
+}
+
+export function decisionBlock(g: GameState, p: PendingDecision) {
+  const step = decisionStep(p), d = decisionActor(g, p);
+  if (!step || !d?.alive || g.turn >= p.expires) return '此事已经结束';
+  return unmet(g, d, step.req, p.region);
+}
+
+export function offerQuest(g: GameState, d: Disciple, region: string) {
+  if (g.decisions.some(p => p.discipleId === d.id) || g.turn < (g.questCooldownUntil ?? 0)) return false;
+  const pool = QUESTS.filter(q => q.steps.length && !g.completedQuests.includes(q.id)
+    && !g.decisions.some(p => p.eventId === q.id) && !unmet(g, d, q.steps[0].req, region));
+  if (!pool.length || !chance(g, 0.022)) return false;
+  const q = weighted(g, pool, x => x.weight);
+  g.decisions.push({ id: g.nextId++, kind: '奇遇', eventId: q.id, step: 0, discipleId: d.id, region, expires: g.turn + q.expires });
+  g.questCooldownUntil = g.turn + 6;
+  log(g, '奇遇', `${d.name}在${REGION_MAP[region].name}遇到「${q.steps[0].title}」，请在奇遇页决定。`, undefined, true);
+  return true;
+}
+
+export function offerSectEvent(g: GameState, annual: boolean) {
+  const pool = SECT_EVENTS.filter(e => Boolean(e.annual) === annual && !g.decisions.some(p => p.eventId === e.id));
+  if (!pool.length || !chance(g, annual ? 0.70 : 0.12)) return;
+  const e = weighted(g, pool, x => x.weight);
+  g.decisions.push({ id: g.nextId++, kind: '山门', eventId: e.id, step: 0, expires: g.turn + 7 });
+  log(g, '奇遇', `山门事务「${e.title}」待掌门定夺。`, [e.text], true);
+}
+
+export function expireDecisions(g: GameState) {
+  g.decisions = g.decisions.filter(p => {
+    if (g.turn < p.expires && decisionActor(g, p)?.alive) return true;
+    log(g, '奇遇', `「${decisionStep(p)?.title ?? p.eventId}」已过时机。`);
+    return false;
+  });
+}
+
+function resolveOutcome(g: GameState, d: Disciple, out: DecisionOutcome) {
+  const changes = applyOut(g, d, out, 1);
+  if (out.manual) {
+    const name = SKILL_MAP[out.manual].name;
+    if (g.library.includes(out.manual)) changes.push(`藏经阁已收录《${name}》`);
+    else if (g.library.length >= libraryCap(g)) {
+      // 固定剧情奖励跨过藏经阁上限，以免玩家选择后失去唯一奖励。
+      g.library.push(out.manual);
+      changes.push(`取得《${name}》，藏经阁暂时超额收录`);
+    } else {
+      g.library.push(out.manual);
+      changes.push(`取得《${name}》`);
+    }
+  }
+  if (out.grainPriceMonths) {
+    g.grainScarcityUntil = Math.max(g.grainScarcityUntil, g.turn + out.grainPriceMonths * 3);
+    changes.push(`粮价上涨，持续 ${out.grainPriceMonths} 个月`);
+  }
+  if (out.sectInjury) {
+    const affected = alive(g).filter(o => !o.expedition);
+    for (const o of affected) o.injury = clamp(o.injury + out.sectInjury, 0, 100);
+    changes.push(`在山弟子 ${affected.length} 人染病，伤势 +${out.sectInjury}`);
+  }
+  return changes;
+}
+
+export function chooseDecision(g: GameState, id: number, optionIndex: number) {
+  if (g.retreat) return '×掌门正在闭关';
+  const p = g.decisions.find(event => event.id === id);
+  if (!p) return '×无此待决事件';
+  const blocked = decisionBlock(g, p);
+  if (blocked) return '×' + blocked;
+  const step = decisionStep(p)!;
+  const option = step.options[optionIndex];
+  if (!option) return '×无此选项';
+  const d = decisionActor(g, p)!;
+  const changes = resolveOutcome(g, d, option.out);
+  if (option.out.deathRisk && chance(g, option.out.deathRisk)) {
+    die(g, d, `在「${step.title}」中罹难`);
+    changes.push(`${d.name}罹难`);
+  }
+  if (p.kind === '奇遇' && option.next !== undefined && d.alive) {
+    p.step = option.next;
+    p.expires = g.turn + QUESTS.find(q => q.id === p.eventId)!.expires;
+    changes.push(`后续：${decisionStep(p)!.title}`);
+  } else {
+    g.decisions = g.decisions.filter(event => event !== p);
+    if (p.kind === '奇遇') g.completedQuests.push(p.eventId);
+  }
+  const text = `${d.name} · ${step.title} · ${option.label}`;
+  log(g, '奇遇', text, [option.text, ...changes], true);
+  addHistory(g, d, `${step.title}：${option.label}`);
+  return `${option.text}${changes.length ? '（' + changes.join('，') + '）' : ''}`;
+}

@@ -66,6 +66,7 @@ export interface Disciple {
   mainNeigong?: string;
   weapon?: string; // item id
   task: Assignment;
+  masterId?: string;
   expedition?: { regionId: string; remaining: number };
   joinedTurn: number;
   /** 突破失败次数（瓶颈） */
@@ -108,9 +109,11 @@ export interface RivalSect {
   desc: string;
   /** 下次可拜访的回合 */
   cooldown: number;
+  warUntil?: number;
+  warPenaltyUntil?: number;
 }
 
-export type LogKind = '系统' | '修炼' | '研习' | '劳作' | '历练' | '战斗' | '突破' | '招徒' | '江湖' | '大会' | '经营' | '人事';
+export type LogKind = '系统' | '修炼' | '研习' | '劳作' | '历练' | '战斗' | '突破' | '招徒' | '江湖' | '大会' | '经营' | '人事' | '战事' | '奇遇';
 
 export interface LogEntry {
   turn: number;
@@ -132,6 +135,36 @@ export interface TournamentResult {
   playerBest: string;
 }
 
+export interface Relation {
+  a: string;
+  b: string;
+  kind: '师徒' | '同门挚友' | '宿敌' | '情缘';
+  value: number;
+}
+
+export interface WarResult {
+  id: number;
+  turn: number;
+  rivalId: string;
+  rivalName: string;
+  defending: boolean;
+  won: boolean;
+  detail: string[];
+  lootSkill?: string;
+  concessions: string[];
+  claimedSkill?: string;
+}
+
+export interface PendingDecision {
+  id: number;
+  kind: '奇遇' | '山门';
+  eventId: string;
+  step: number;
+  expires: number;
+  discipleId?: string;
+  region?: string;
+}
+
 export interface GameState {
   version: number;
   seed: number;
@@ -150,6 +183,15 @@ export interface GameState {
   rivals: RivalSect[];
   log: LogEntry[];
   tournaments: TournamentResult[];
+  wars: WarResult[];
+  warPenaltyUntil: number;
+  relations: Relation[];
+  decisions: PendingDecision[];
+  completedQuests: string[];
+  questCooldownUntil?: number;
+  grainScarcityUntil: number;
+  leadershipReady: number;
+  retreat?: { discipleId: string; until: number };
   tournamentEntrants: string[];
   alchemyRecipe?: string;
   auction: { year: number; items: string[] };

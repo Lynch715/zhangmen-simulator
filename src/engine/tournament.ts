@@ -13,7 +13,7 @@ export function runTournament(g: GameState) {
   const entrants: Entrant[] = [];
   for (const id of g.tournamentEntrants) {
     const d = alive(g).find(x => x.id === id);
-    if (d && !d.expedition && d.injury < 80) entrants.push({ d, sect: g.sectName, player: true });
+    if (d && g.retreat?.discipleId !== d.id && !d.expedition && d.injury < 80) entrants.push({ d, sect: g.sectName, player: true });
   }
   // 各派派出 1 人（大派可派 2 人），按战力择优
   const rivals = [...g.rivals].sort((a, b) => b.power - a.power);

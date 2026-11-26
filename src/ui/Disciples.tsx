@@ -6,6 +6,7 @@ import { TRAIT_MAP } from '../data/traits';
 import { REGIONS, REGION_MAP } from '../data/world';
 import { aptitudeScore, canLearn, cultivateRate, learnRate, maxHp, maxNeili, powerScore } from '../engine/disciple';
 import { dismiss, setRank, toggleEntrant } from '../engine/game';
+import { assignMaster, displayedRelation } from '../engine/relations';
 import { applyItem } from '../engine/turn';
 import type { Disciple, GameState, Rank, TaskKind } from '../engine/types';
 import { alive, capacity } from '../engine/world';
@@ -148,6 +149,22 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
         {d.rank !== '掌门' && <button onClick={() => { if (confirm(`确定将${d.name}逐出师门？`)) { act(g => dismiss(g, id)); onClose(); } }}>逐出师门</button>}
       </div>
     </>}
+    <h3>关系</h3>
+    <div className="grid">
+      {!dead && d.rank !== '掌门' && <label className="row">师父
+        <select value={d.masterId ?? ''} onChange={e => act(g => assignMaster(g, id, e.target.value || undefined))}>
+          <option value="">无</option>
+          {alive(g).filter(m => m.id !== d.id && (m.id === d.masterId || m.rank === '长老' || m.rank === '亲传')).map(m => {
+            const count = alive(g).filter(s => s.masterId === m.id).length;
+            return <option key={m.id} value={m.id} disabled={count >= 3 && d.masterId !== m.id}>{m.name} · {m.rank}（{count}/3）</option>;
+          })}
+        </select>
+      </label>}
+      {g.relations.filter(r => r.a === id || r.b === id).map(r =>
+        <div className="dim" key={`${r.a}-${r.b}-${r.kind}`}>{displayedRelation(g, r, id)}</div>
+      )}
+      {!g.relations.some(r => r.a === id || r.b === id) && <span className="faint">暂无关系</span>}
+    </div>
     <h3>生平</h3>
     <div className="log">{d.history.map((h, i) => <div key={i} className="e dim">{h}</div>)}</div>
   </div>;

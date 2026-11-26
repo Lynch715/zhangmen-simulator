@@ -4,8 +4,12 @@ import { REALMS, buildingCost, BUILDING_IDS, MAX_BUILDING_LEVEL, TOURNAMENT_TURN
 import { ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { REGIONS } from '../data/world';
+import { chooseDecision, decisionBlock, decisionStep } from '../engine/decisions';
+import { preside, startRetreat } from '../engine/leadership';
+import { assignMaster } from '../engine/relations';
+import { canDeclareWar, declareWar, demandManual, warTeam } from '../engine/war';
 import { canLearn, powerScore } from '../engine/disciple';
-import { buyItem, buySkill, chooseAlchemy, newGame, recruit, sellRes, setRank, toggleEntrant, upgradeBuilding } from '../engine/game';
+import { buyGrain, buyItem, buySkill, chooseAlchemy, newGame, recruit, sellRes, setRank, toggleEntrant, upgradeBuilding } from '../engine/game';
 import { advanceTurn, applyItem } from '../engine/turn';
 import { alive, auctionOpen, capacity, heroRanking, marketPrice, sectRanking } from '../engine/world';
 import { pick, rand } from '../engine/rng';
@@ -22,6 +26,14 @@ const buildingPlan = [
 console.log(`开派实力排名 ${sectRanking(g).findIndex(s => s.player) + 1}`);
 
 function ai(g: GameState) {
+  if (g.retreat) return;
+  for (const p of [...g.decisions]) {
+    if (decisionBlock(g, p)) continue;
+    const step = decisionStep(p)!;
+    const first = step.options[0].out;
+    const chooseSafe = first.deathRisk && (g.disciples.find(d => d.id === p.discipleId)?.injury ?? 0) > 48;
+    chooseDecision(g, p.id, chooseSafe ? 1 : 0);
+  }
   const ds = alive(g);
   // 招徒：挑资质好的
   const cands = g.candidates.map((c, i) => ({ c, i, v: Object.values(c.view).reduce((s, r) => s + r[0] + r[1], 0) })).sort((a, b) => b.v - a.v);
@@ -69,9 +81,16 @@ function ai(g: GameState) {
     if (d.rank === '外门' && d.realm >= 1) setRank(g, d.id, '内门');
     if (d.rank === '内门' && d.realm >= 2) setRank(g, d.id, '亲传');
   }
+  if (g.turn % 3 === 0) {
+    for (const student of ds.filter(d => d.realm < 3 && d.rank !== '掌门' && !d.masterId)) {
+      const master = best.find(d => d !== student && d.realm > student.realm && (d.rank === '亲传' || d.rank === '长老') && ds.filter(s => s.masterId === d.id).length < 3);
+      if (master) assignMaster(g, student.id, master.id);
+    }
+  }
   // 差事
   const needGrain = g.res.grain < ds.length * 15;
-  const needSilver = g.res.silver < 650 + g.turn * 5;
+  if (g.res.grain < ds.length * 3 && g.res.silver > 1400) buyGrain(g, 50);
+  const needSilver = g.res.silver < 650 + g.turn * 6;
   let farmers = 0, traders = 0, miners = 0;
   const prepare = g.turn % 36 >= TOURNAMENT_TURN - 3 && g.turn % 36 <= TOURNAMENT_TURN;
   if (g.turn % 36 === TOURNAMENT_TURN - 3) {
@@ -101,6 +120,18 @@ function ai(g: GameState) {
     } else if (r < (best.slice(0, 5).includes(d) ? 0.46 : 0.72) && learnable.length) d.task = { kind: '研习', skillId: pick(g, learnable.slice(0, 3)).id };
     else d.task = { kind: '修炼' };
   }
+  if (g.turn % 36 === 28 && g.turn > 108) {
+    const sumPower = (members: typeof ds) => warTeam(members).reduce((s, d) => s + powerScore(d), 0);
+    const war = g.rivals.find(r => !canDeclareWar(g, r) && sumPower(ds) > sumPower(r.members) * 1.42);
+    if (war) {
+      declareWar(g, war.id);
+      const last = g.wars.at(-1);
+      const book = last?.concessions.find(id => !g.library.includes(id));
+      if (last && book) demandManual(g, last.id, book);
+    }
+  }
+  if (g.turn % 72 === 9 && g.res.silver > 800 && g.res.grain > ds.length * 10) startRetreat(g);
+  else if (g.turn % 36 === 0 && ds.some(d => d.mood < 48)) preside(g);
 }
 
 const t0 = Date.now();
@@ -118,4 +149,5 @@ console.log('高手榜:');
 for (const h of heroRanking(g, 12)) console.log(`  ${h.d.name} ${h.sect} ${REALMS[h.d.realm].name} 战力${h.power} 年龄${h.d.age}`);
 console.log('本派:');
 for (const d of alive(g)) console.log(`  ${d.name} ${d.rank} ${REALMS[d.realm].name} 修为${Math.round(d.cultivation)} 战力${powerScore(d)} 忠${Math.round(d.loyalty)} 武学:${d.skills.map(s => SKILL_MAP[s.id].name + s.level).join(',')} 月钱${wageFor(d.rank, d.realm)}`);
+console.log('新系统', '关系', g.relations.length, '战事', g.wars.length, '奇遇完成', g.completedQuests.length);
 console.log('log entries', g.log.length, 'json KB', Math.round(JSON.stringify(g).length / 1024), 'ms', Date.now() - t0);

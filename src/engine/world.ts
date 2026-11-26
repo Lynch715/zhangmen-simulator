@@ -4,6 +4,7 @@ import { GRADE_NAMES, SKILLS, SKILL_MAP } from '../data/skills';
 import { REGION_MAP, SECTS } from '../data/world';
 import { aptitudeScore, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
 import { chance, clamp, pick, rand, randInt, weighted } from './rng';
+import { considerRaid } from './war';
 import type { Alignment, Candidate, Disciple, GameState, LogEntry, RivalSect } from './types';
 
 const LOG_DETAIL_LIMIT = 300;
@@ -84,6 +85,8 @@ export function refreshAuction(g: GameState) {
   log(g, '经营', '冬月拍卖会开场，珍宝限量出让。', undefined, true);
 }
 
+export const grainPrice = (g: GameState) => g.turn < g.grainScarcityUntil ? 4 : 2;
+
 export function marketPrice(g: GameState, price: number) {
   return Math.round(price * (1 - Math.min(0.3, Math.max(0, g.fame) / 100000)));
 }
@@ -136,6 +139,7 @@ export function monthlyWorld(g: GameState) {
 function worldEvent(g: GameState) {
   const roll = rand(g);
   const r = pick(g, g.rivals);
+  if (roll >= 0.8) { considerRaid(g, r); return; }
   if (roll < 0.35) {
     const o = pick(g, g.rivals.filter(x => x !== r));
     if (r.align !== o.align || chance(g, 0.3)) {
@@ -199,8 +203,8 @@ export function heroRanking(g: GameState, n = 20) {
   return all.sort((a, b) => b.power - a.power).slice(0, n);
 }
 export function sectRanking(g: GameState) {
-  const list = g.rivals.map(r => ({ name: r.name, align: r.align, power: sectPower(r.members), fame: r.fame, members: r.members.length, player: false }));
-  list.push({ name: g.sectName, align: playerAlign(g), power: sectPower(alive(g)), fame: g.fame, members: alive(g).length, player: true });
+  const list = g.rivals.map(r => ({ name: r.name, align: r.align, power: Math.round(sectPower(r.members) * (g.turn < (r.warPenaltyUntil ?? 0) ? 0.92 : 1)), fame: r.fame, members: r.members.length, player: false }));
+  list.push({ name: g.sectName, align: playerAlign(g), power: Math.round(sectPower(alive(g)) * (g.turn < g.warPenaltyUntil ? 0.92 : 1)), fame: g.fame, members: alive(g).length, player: true });
   return list.sort((a, b) => b.power - a.power);
 }
 
