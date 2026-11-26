@@ -84,3 +84,6 @@ tr.me td { color: var(--gold); }
 .bracket .m { border: 1px solid var(--line); border-radius: 3px; font-size: 12px; padding: 2px 6px; cursor: pointer; }
 .bracket .m div.w { color: var(--gold); }
 .bracket .m.mine { border-color: var(--gold); }
+
+.tutorial { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; border-color: var(--gold); }
+.tutorial p { margin: 0; }

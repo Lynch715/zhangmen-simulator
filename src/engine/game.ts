@@ -1,4 +1,5 @@
-import { BUILDING_IDS, RANKS, RANK_LIMITS, MAX_BUILDING_LEVEL, buildingCost } from '../data/core';
+import { BALANCE, BUILDING_IDS, RANKS, RANK_LIMITS } from '../data/core';
+import { buildingCost } from './economy';
 import { ITEM_MAP } from '../data/items';
 import { GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { SECTS } from '../data/world';
@@ -9,7 +10,7 @@ import { clamp, randInt } from './rng';
 import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
 import { alive, auctionOpen, capacity, genRival, grainPrice, libraryCap, log, marketPrice, playerAlign, refreshAuction, refreshCandidates, refreshMarket, trimLogDetails } from './world';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export const ORIGINS: Record<Alignment, { label: string; desc: string; skills: string[]; library: string[]; align: number }> = {
   正: { label: '玄门正宗', desc: '道家传承，纯阳功配清风剑法，正道中人多有好感。', skills: ['chunyang', 'qingfeng', 'tiyun'], library: ['chunyang', 'qingfeng', 'tiyun', 'tuna', 'jichujian', 'luohan'], align: 40 },
@@ -20,7 +21,7 @@ export const ORIGINS: Record<Alignment, { label: string; desc: string; skills: s
 export function newGame(sectName: string, leaderName: string, origin: Alignment, seed = Date.now() % 2147483647): GameState {
   const o = ORIGINS[origin];
   const g: GameState = {
-    version: SAVE_VERSION, seed, rngState: seed, turn: 0, sectName, align: o.align, fame: 50,
+    version: SAVE_VERSION, seed, history: [], tutorialDismissed: 0, rngState: seed, turn: 0, sectName, align: o.align, fame: 50,
     res: { silver: origin === '中' ? 800 : 500, grain: 300, herbs: 30, iron: 20 },
     items: { jinchuang: 3, peiyuan: 1 },
     buildings: Object.fromEntries(BUILDING_IDS.map(b => [b, 0])) as Record<BuildingId, number>,
@@ -96,7 +97,7 @@ export function setRank(g: GameState, id: string, rank: Rank) {
 export function upgradeBuilding(g: GameState, id: BuildingId) {
   const lv = g.buildings[id];
   if (lv === undefined) return fail('无此建筑');
-  if (lv >= MAX_BUILDING_LEVEL) return fail('已满级');
+  if (lv >= BALANCE.maxBuildingLevel) return fail('已满级');
   const c = buildingCost(id, lv);
   if (g.res.silver < c.silver || g.res.iron < c.iron) return fail('资源不足');
   g.res.silver -= c.silver; g.res.iron -= c.iron;
@@ -251,16 +252,30 @@ export function exchangeSkill(g: GameState, rid: string, sid: string) {
 // ===== 存档 =====
 const KEY = 'zhangmen-saves';
 export function saveGame(g: GameState, slot = 'auto') {
-  const all = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+  const all = listSaveSlots();
   all[slot] = { time: Date.now(), name: g.sectName, turn: g.turn, data: g };
   localStorage.setItem(KEY, JSON.stringify(all));
 }
-export function listSaves(): Record<string, { time: number; name: string; turn: number }> {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; }
+type SaveSlot = { time: number; name: string; turn: number; data: GameState };
+
+function listSaveSlots(): Record<string, SaveSlot> {
+  try {
+    const saves = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return saves && typeof saves === 'object' && !Array.isArray(saves) ? saves : {};
+  } catch { return {}; }
 }
+
+export function listSaves(): Record<string, Pick<SaveSlot, 'time' | 'name' | 'turn'>> {
+  return listSaveSlots();
+}
+export function clearAutoSave() {
+  const saves = listSaveSlots();
+  delete saves.auto;
+  localStorage.setItem(KEY, JSON.stringify(saves));
+}
+
 export function loadGame(slot: string): GameState | null {
-  const s = listSaves() as unknown as Record<string, { data: GameState }>;
-  return migrateSave(s[slot]?.data);
+  try { return migrateSave(listSaveSlots()[slot]?.data); } catch { return null; }
 }
 /** 本地存档与导入文件共用迁移入口。 */
 export function migrateSave(raw: unknown): GameState | null {
@@ -288,7 +303,6 @@ export function migrateSave(raw: unknown): GameState | null {
     for (const id of BUILDING_IDS) g.buildings[id] ??= 0;
     g.auction = { year: 0, items: [] };
     g.version = 3;
-    refreshAuction(g);
   }
   if (g.version === 3) {
     g.relations = [];
@@ -299,6 +313,11 @@ export function migrateSave(raw: unknown): GameState | null {
     g.grainScarcityUntil = 0;
     g.leadershipReady = 0;
     g.version = 4;
+  }
+  if (g.version === 4) {
+    g.history = [];
+    g.tutorialDismissed = 0;
+    g.version = 5;
   }
   return g;
 }

@@ -1,4 +1,5 @@
-import { AUCTION_MONTH, REALMS, SECT_TITLES, wageFor } from '../data/core';
+import { BALANCE, MONTHS, REALMS, SECT_TITLES } from '../data/core';
+import { wageFor } from './economy';
 import { ITEMS } from '../data/items';
 import { GRADE_NAMES, SKILLS, SKILL_MAP } from '../data/skills';
 import { REGION_MAP, SECTS } from '../data/world';
@@ -71,7 +72,7 @@ export function refreshMarket(g: GameState) {
 }
 
 export function auctionOpen(g: GameState) {
-  return g.buildings['坊市'] > 0 && Math.floor(g.turn % 36 / 3) === AUCTION_MONTH;
+  return g.buildings['坊市'] > 0 && Math.floor(g.turn % 36 / 3) === BALANCE.auctionMonth;
 }
 
 export function refreshAuction(g: GameState) {
@@ -82,7 +83,7 @@ export function refreshAuction(g: GameState) {
   const rest = rare.filter(i => i !== first);
   g.auction = { year, items: first ? [first.id] : [] };
   if (rest.length) g.auction.items.push(pick(g, rest).id);
-  log(g, '经营', '冬月拍卖会开场，珍宝限量出让。', undefined, true);
+  log(g, '经营', `${MONTHS[BALANCE.auctionMonth]}拍卖会开场，珍宝限量出让。`, undefined, true);
 }
 
 export const grainPrice = (g: GameState) => g.turn < g.grainScarcityUntil ? 4 : 2;
@@ -117,8 +118,8 @@ export function monthlyWorld(g: GameState) {
       if (!m.alive) continue;
       m.neili = maxNeili(m); m.injury = Math.max(0, m.injury - 30);
       m.cultivation += (10 + m.realm * 4) * 3 * (0.5 + r.power / 150) * (0.6 + rand(g) * 0.6) * (1 + m.attrs.wuxing / 200);
-      if (m.realm < 6 && m.cultivation >= REALMS[m.realm].need && chance(g, REALMS[m.realm].base * 0.6)) {
-        m.cultivation -= REALMS[m.realm].need; m.realm++; m.lifespan += REALMS[m.realm].life;
+      if (m.realm < 6 && m.cultivation >= (REALMS[m.realm].need ?? Infinity) && chance(g, REALMS[m.realm].base * 0.6)) {
+        m.cultivation -= REALMS[m.realm].need ?? 0; m.realm++; m.lifespan += REALMS[m.realm].life;
         if (m.realm >= 4) log(g, '江湖', `${r.name}${m.name}突破至【${REALMS[m.realm].name}】境界！`);
       }
       if (chance(g, 0.08)) {
@@ -217,6 +218,11 @@ export function yearSummary(g: GameState) {
   const hr = heroRanking(g, 10);
   const sr = sectRanking(g);
   const mine = sr.findIndex(s => s.player) + 1;
+  const members = alive(g);
+  g.history.push({
+    year: Math.floor(g.turn / 36) + 1, silver: g.res.silver, grain: g.res.grain, fame: g.fame,
+    members: members.length, realms: REALMS.map((_, i) => members.filter(d => d.realm === i).length), rank: mine, sects: sr.length,
+  });
   log(g, '系统', `—— ${yearLabel(g.turn)}终 —— 本派实力排名第 ${mine}，声望 ${g.fame}（${sectTitle(g.fame)}）`,
     ['【门派排行】', ...sr.map((s, i) => `${i + 1}. ${s.name}（${s.align}）实力${s.power} 声望${s.fame}`),
      '【高手榜前十】', ...hr.map((h, i) => `${i + 1}. ${h.d.name}（${h.sect}·${REALMS[h.d.realm].name}）战力${h.power}`)], true);

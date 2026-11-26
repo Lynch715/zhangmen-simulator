@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ATTR_KEYS, ATTR_NAMES, BUILDINGS, BUILDING_IDS, REALMS, SECT_TITLES, MAX_BUILDING_LEVEL, TOURNAMENT_TURN, buildingCost, maintenance } from '../data/core';
+import { BALANCE, ATTR_KEYS, ATTR_NAMES, BUILDINGS, BUILDING_IDS, MONTHS, XUN, REALMS, SECT_TITLES } from '../data/core';
+import { buildingCost, buildingEffect, maintenance } from '../engine/economy';
 import { ITEMS, ITEM_MAP } from '../data/items';
 import { GRADE_NAMES, GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { TRAIT_MAP } from '../data/traits';
@@ -20,7 +21,7 @@ export function Overview() {
   const t = sectTitle(g.fame);
   const alignment = playerAlign(g);
   const nextT = SECT_TITLES.find(x => x.fame > g.fame);
-  const toT = (TOURNAMENT_TURN - (g.turn % 36) + 36) % 36;
+  const toT = (BALANCE.tournamentTurn - (g.turn % 36) + 36) % 36;
   const imp = g.log.filter(l => l.important).slice(-14).reverse();
   const tasks: Record<string, number> = {};
   for (const d of ds) { const k = d.expedition ? '历练中' : d.task.kind; tasks[k] = (tasks[k] ?? 0) + 1; }
@@ -57,7 +58,7 @@ export function Overview() {
       <div className="card" style={{ gridColumn: 'span 2' }}>
         <h3 style={{ marginTop: 0 }}>大事记</h3>
         {g.turn < 36 && <div className="dim" style={{ fontSize: 12, marginBottom: 8 }}>
-          开派须知：①月钱与建筑维护每月扣银，记得派人「经营」或建坊市；②每人每旬吃粮 1，粮少时派人「农耕」；③体力低于 5 会被迫休息；④在「弟子」页为每人分派差事，空格键过一旬；⑤九月下旬武林大会，提前报名。
+          每人每旬消耗 1 粮，体力过低会被迫休息。可用空格过一旬、数字 1–9 切页、Esc 关闭弟子抽屉。
         </div>}
         <div className="log">{imp.map((l, i) => <div key={i} className="e imp"><span className="t">{turnLabel(l.turn)}</span>{l.text}</div>)}</div>
       </div>
@@ -136,13 +137,13 @@ export function Buildings() {
     <div className="grid g4">{BUILDING_IDS.map(id => {
       const lv = g.buildings[id]; const c = buildingCost(id, lv); const b = BUILDINGS[id];
       return <div className="card" key={id}>
-        <div className="row"><span className="gold" style={{ fontSize: 16 }}>{id}</span><span className="sp" /><span>{lv}/{MAX_BUILDING_LEVEL}级</span></div>
+        <div className="row"><span className="gold" style={{ fontSize: 16 }}>{id}</span><span className="sp" /><span>{lv}/{BALANCE.maxBuildingLevel}级</span></div>
         <div className="dim" style={{ fontSize: 12, minHeight: 36 }}>{b.desc}</div>
-        <div>当前：{b.effect(lv)}</div>
+        <div>当前：{buildingEffect(id, lv)}</div>
         {id === '丹房' && lv > 0 && <label className="row">炼丹配方 <select value={g.alchemyRecipe ?? ''} onChange={e => act(g => chooseAlchemy(g, e.target.value || undefined))}>
           <option value="">自动配方</option>{ITEMS.filter(it => it.craft?.herbs && it.grade <= lv).map(it => <option key={it.id} value={it.id}>{it.name}（药材 {it.craft?.herbs}）</option>)}
         </select></label>}
-        {lv < MAX_BUILDING_LEVEL ? <><div className="faint">下一级：{b.effect(lv + 1)}</div>
+        {lv < BALANCE.maxBuildingLevel ? <><div className="faint">下一级：{buildingEffect(id, lv + 1)}</div>
           <div className="row" style={{ marginTop: 6 }}><span className="dim">银{c.silver}{c.iron ? ` 铁${c.iron}` : ''}</span><span className="sp" />
             <button disabled={g.res.silver < c.silver || g.res.iron < c.iron} onClick={() => act(g => upgradeBuilding(g, id))}>{lv ? '升级' : '建造'}</button></div></>
           : <div className="gold">已满级</div>}
@@ -188,11 +189,11 @@ export function Storage() {
           {g.turn < g.grainScarcityUntil && <span className="red">灾荒涨价</span>}
           <button className="small" onClick={() => act(g => buyGrain(g, 50))}>买 50 粮</button>
         </div>
-        <h3>冬月拍卖会</h3>
+        <h3>{MONTHS[BALANCE.auctionMonth]}拍卖会</h3>
         {auctionOpen(g) ? <table><tbody>{g.auction.items.map((id, index) => <tr key={id}>
           <td className="gold">{ITEM_MAP[id].name}</td><td>{ITEM_MAP[id].desc}</td><td>{marketPrice(g, ITEM_MAP[id].price)}两</td>
           <td><button className="small" onClick={() => act(g => buyItem(g, index, true))}>竞买</button></td>
-        </tr>)}</tbody></table> : <p className="faint">每年冬月开场，声望越高折扣越大。</p>}
+        </tr>)}</tbody></table> : <p className="faint">每年{MONTHS[BALANCE.auctionMonth]}开场，声望越高折扣越大。</p>}
         {auctionOpen(g) && !g.auction.items.length && <p className="faint">本次拍卖已售罄。</p>}
         <p className="faint">每月初刷新，坊市等级越高货品越多越好。</p>
       </div>}
@@ -259,7 +260,7 @@ export function Tournament() {
   const ds = alive(g);
   return <div>
     <h2>武林大会</h2>
-    <p className="dim">每年九月下旬于洛阳举行，十六人单败淘汰。本派最多派 2 人（不在历练中、伤势 &lt; 80）。冠军：声望+800 银+1200 并获赠精妙秘籍。</p>
+    <p className="dim">每年{MONTHS[Math.floor(BALANCE.tournamentTurn / 3)]}{XUN[BALANCE.tournamentTurn % 3]}于洛阳举行，十六人单败淘汰。本派最多派 2 人（不在历练中、伤势 &lt; 80）。冠军：声望+800 银+1200 并获赠精妙秘籍。</p>
     <div className="card row">
       <span>报名：</span>
       {ds.map(d => <label key={d.id} className="row" style={{ gap: 2 }}>

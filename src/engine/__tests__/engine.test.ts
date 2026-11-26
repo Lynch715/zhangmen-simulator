@@ -57,7 +57,7 @@ describe('突破', () => {
     d.attrs.wuxing = d.attrs.xinxing = 50;
     g.rngState = seed;
     const realm = d.realm, life = d.lifespan, fame = d.fame, sectFame = g.fame;
-    const need = REALMS[realm].need;
+    const need = REALMS[realm].need!;
     d.cultivation = need + 15;
     d.btBoost = 0.08;
     tryBreakthrough(g, d);

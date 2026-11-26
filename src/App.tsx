@@ -1,18 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { turnLabel } from './engine/disciple';
-import { ORIGINS, listSaves, loadGame, migrateSave, newGame, saveGame } from './engine/game';
+import { ORIGINS, clearAutoSave, listSaves, loadGame, migrateSave, newGame, saveGame } from './engine/game';
+import { activateGameData, validateMod, type GameMod } from './engine/gameData';
 import { advanceTurn } from './engine/turn';
 import type { Alignment, GameState } from './engine/types';
-import { sectTitle } from './engine/world';
+import { refreshAuction, sectTitle } from './engine/world';
 import { GameCtx } from './ui/common';
 import { DiscipleDrawer, Disciples } from './ui/Disciples';
 import { Buildings, Decisions, Graveyard, Jianghu, Library, Log, Overview, Recruit, Storage, Tournament, Wars } from './ui/Panels';
+import { Yearbook } from './ui/Yearbook';
 
-const TABS = { 总览: Overview, 弟子: Disciples, 招徒: Recruit, 藏经阁: Library, 建筑: Buildings, 仓库坊市: Storage, 江湖: Jianghu, 武林大会: Tournament, 战事: Wars, 奇遇: Decisions, 纪事: Log, 英灵殿: Graveyard };
+const TABS = { 总览: Overview, 弟子: Disciples, 招徒: Recruit, 藏经阁: Library, 建筑: Buildings, 仓库坊市: Storage, 江湖: Jianghu, 武林大会: Tournament, 纪事: Log, 战事: Wars, 奇遇: Decisions, 年鉴: Yearbook, 英灵殿: Graveyard };
 type Tab = keyof typeof TABS;
+const TAB_ORDER = Object.keys(TABS) as Tab[];
+const TUTORIAL = [
+  '先到「招徒」看山门来客。在「弟子」为门下分派修炼、经营或农耕，然后推进一旬。',
+  '每月末要发月钱、付建筑维护费。粮仓或银库见底前，安排弟子劳作，或到坊市补粮。',
+  '派弟子到低危险地区历练，伤重时让其休养。九月下旬武林大会开场，提前报名。',
+];
+
+function prepareSave(g: GameState) {
+  activateGameData(g.mod);
+  refreshAuction(g);
+  return g;
+}
+
+function initialSave() {
+  const save = loadGame('auto');
+  try { return { game: save && prepareSave(save), error: '' }; }
+  catch (error) { return { game: null, error: `自动存档的数据无法载入：${(error as Error).message}` }; }
+}
 
 export default function App() {
-  const [g, setG] = useState<GameState | null>(() => loadGame('auto'));
+  const [initial] = useState(initialSave);
+  const [g, setG] = useState<GameState | null>(initial.game);
   const [tab, setTab] = useState<Tab>('总览');
   const [drawer, setDrawer] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -44,12 +65,36 @@ export default function App() {
   }, true);
 
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === ' ' && (e.target as HTMLElement).tagName !== 'INPUT') { e.preventDefault(); advance(1); } };
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setDrawer(null); return; }
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const target = e.target;
+      if (target instanceof Element && target.closest('input, select, textarea, [contenteditable="true"]')) return;
+      if (/^[1-9]$/.test(e.key)) setTab(TAB_ORDER[Number(e.key) - 1]);
+      if (e.key === ' ' && g) {
+        e.preventDefault();
+        advance(1);
+      }
+    };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   });
 
-  if (!g) return <Start onStart={s => { saveGame(s); setG(s); }} />;
+  const openSave = (save: GameState) => {
+    setG(prepareSave(save));
+    setDrawer(null);
+    setTab('总览');
+  };
+
+  if (!g) return <Start initialError={initial.error} onLoad={openSave} onStart={(name, leader, origin, seed, mod) => {
+    activateGameData(mod);
+    const save = newGame(name, leader, origin, seed);
+    if (mod) save.mod = mod;
+    saveGame(save);
+    setG(save);
+  }} />;
+  const month = Math.floor(g.turn / 3);
+  const tip = month < TUTORIAL.length && g.tutorialDismissed <= month && TUTORIAL[month];
   const Panel = TABS[tab];
   return <GameCtx.Provider value={{ g, act, openDisciple: setDrawer }}>
     <div className="app">
@@ -66,12 +111,19 @@ export default function App() {
         <button className="primary" onClick={() => advance(1)} disabled={!!g.gameOver}>过一旬 ␣</button>
         <button onClick={() => advance(3)} disabled={!!g.gameOver}>过一月</button>
         <button onClick={() => advance(12)} disabled={!!g.gameOver}>过一季</button>
-        <SaveMenu g={g} onLoad={s => { setG(s); setDrawer(null); }} />
+        <SaveMenu g={g} onLoad={openSave} />
       </div>
       <div className="body">
-        <div className="nav">{(Object.keys(TABS) as Tab[]).map(t => <div key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === '奇遇' && g.decisions.length > 0 ? ` (${g.decisions.length})` : ''}</div>)}</div>
+        <div className="nav">{TAB_ORDER.map((t, i) => <div key={t} title={i < 9 ? `快捷键 ${i + 1}` : undefined} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === '奇遇' && g.decisions.length > 0 ? ` (${g.decisions.length})` : ''}</div>)}</div>
         <div className="main">
           {g.gameOver && <div className="card red" style={{ marginBottom: 10 }}>{g.gameOver}</div>}
+          {tip && <aside className="card tutorial" aria-label="开派指引">
+            <p>{tip}</p>
+            <button className="small" onClick={() => act(next => {
+              next.tutorialDismissed = month + 1;
+              saveGame(next);
+            }, true)}>关闭提示</button>
+          </aside>}
           <Panel />
         </div>
       </div>
@@ -91,7 +143,12 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
       {['1', '2', '3'].map(s => <div key={s} className="row" style={{ marginBottom: 4 }}>
         <span>档{s}</span><span className="dim sp">{saves[s] ? `${saves[s].name} ${turnLabel(saves[s].turn)}` : '空'}</span>
         <button className="small" onClick={() => { saveGame(g, s); setOpen(false); }}>存</button>
-        <button className="small" disabled={!saves[s]} onClick={() => { const x = loadGame(s); if (x) onLoad(x); setOpen(false); }}>读</button>
+        <button className="small" disabled={!saves[s]} onClick={() => { try {
+          const x = loadGame(s);
+          if (!x) throw new Error('存档损坏或版本不受支持');
+          onLoad(x);
+          setOpen(false);
+        } catch (error) { alert(`无法读取存档：${(error as Error).message}`); } }}>读</button>
       </div>)}
       <div className="row" style={{ marginTop: 6 }}>
         <button className="small" onClick={() => {
@@ -105,20 +162,28 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
             if (!loaded) throw new Error('存档版本或格式不受支持');
             onLoad(loaded);
             setOpen(false);
-          } catch { alert('无法导入存档，请检查 JSON 文件和存档版本。'); }
+          } catch (error) { alert(`无法导入存档：${(error as Error).message}`); }
         } }} />
         <span className="sp" />
-        <button className="small" onClick={() => { if (confirm('放弃当前进度，重新开派？（自动存档会被覆盖）')) { localStorage.removeItem('zhangmen-saves'); location.reload(); } }}>重开</button>
+        <button className="small" onClick={() => { if (confirm('放弃当前进度，重新开派？（自动存档会被覆盖）')) { clearAutoSave(); location.reload(); } }}>重开</button>
       </div>
     </div>}
   </span>;
 }
 
-function Start({ onStart }: { onStart: (g: GameState) => void }) {
+function Start({ initialError, onLoad, onStart }: {
+  initialError: string;
+  onLoad: (g: GameState) => void;
+  onStart: (name: string, leader: string, origin: Alignment, seed?: number, mod?: GameMod) => void;
+}) {
   const [name, setName] = useState('青云门');
   const [leader, setLeader] = useState('');
   const [origin, setOrigin] = useState<Alignment>('正');
   const [seed, setSeed] = useState('');
+  const [mod, setMod] = useState<{ file: string; data: GameMod }>();
+  const [error, setError] = useState(initialError);
+  const modFile = useRef<HTMLInputElement>(null);
+  const saves = listSaves();
   return <div className="start card">
     <h2 style={{ fontSize: 24, textAlign: 'center' }}>掌 门 模 拟</h2>
     <p className="dim" style={{ textAlign: 'center' }}>天元元年，天下十道，群雄并起。你将开山立派，招徒授艺，问鼎武林。</p>
@@ -130,8 +195,34 @@ function Start({ onStart }: { onStart: (g: GameState) => void }) {
     <h3>开派传承</h3>
     <div className="grid g3">{(Object.keys(ORIGINS) as Alignment[]).map(k => <div key={k} className={`origin ${origin === k ? 'on' : ''}`} onClick={() => setOrigin(k)}>
       <div className="gold">{ORIGINS[k].label}</div><div className="dim" style={{ fontSize: 12 }}>{ORIGINS[k].desc}</div></div>)}</div>
+    <div className="row" style={{ marginTop: 12 }}>
+      <button className="small" onClick={() => modFile.current?.click()}>导入 mod JSON</button>
+      <input ref={modFile} type="file" accept=".json,application/json" aria-label="mod JSON 文件" hidden onChange={async e => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = '';
+        if (!file) return;
+        try {
+          setMod({ file: file.name, data: validateMod(JSON.parse(await file.text())) });
+          setError('');
+        } catch (error) { setError(`mod 导入失败：${(error as Error).message}`); }
+      }} />
+      {mod && <><span className="gold">{mod.file}</span><button className="small" onClick={() => { setMod(undefined); setError(''); }}>移除</button></>}
+    </div>
+    {error && <p className="red" role="alert">{error}</p>}
+    {['1', '2', '3'].some(slot => saves[slot]) && <div className="row" style={{ marginTop: 10 }}>
+      {['1', '2', '3'].filter(slot => saves[slot]).map(slot => <button key={slot} className="small" onClick={() => {
+        try {
+          const saved = loadGame(slot);
+          if (!saved) throw new Error('存档损坏或版本不受支持');
+          onLoad(saved);
+        } catch (error) { setError(`无法读取存档：${(error as Error).message}`); }
+      }}>读取档 {slot} · {saves[slot].name}</button>)}
+    </div>}
     <div style={{ textAlign: 'center', marginTop: 18 }}>
-      <button className="primary" style={{ padding: '6px 30px', fontSize: 16 }} onClick={() => onStart(newGame(name || '无名派', leader, origin, seed ? +seed : undefined))}>开山立派</button>
+      <button className="primary" style={{ padding: '6px 30px', fontSize: 16 }} onClick={() => {
+        try { onStart(name || '无名派', leader, origin, seed ? +seed : undefined, mod?.data); }
+        catch (error) { setError((error as Error).message); }
+      }}>开山立派</button>
     </div>
   </div>;
 }

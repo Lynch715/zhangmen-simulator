@@ -1,4 +1,4 @@
-import { APTITUDES, ATTR_KEYS, REALMS, RANKS } from '../data/core';
+import { APTITUDES, ATTR_KEYS, MONTHS, REALMS, RANKS, XUN } from '../data/core';
 import { FEMALE_CHARS, MALE_CHARS, SURNAMES } from '../data/names';
 import { SKILL_MAP } from '../data/skills';
 import { TRAITS, TRAIT_MAP, type TraitDef } from '../data/traits';
@@ -11,7 +11,7 @@ export function genName(g: GameState, gender: '男' | '女') {
   const s = pick(g, SURNAMES);
   const len = chance(g, 0.7) ? 2 : 1;
   let n = '';
-  for (let i = 0; i < len; i++) n += pick(g, [...chars]);
+  for (let i = 0; i < len; i++) n += pick(g, chars);
   return s + n;
 }
 
@@ -51,7 +51,7 @@ export function genDisciple(g: GameState, o: GenOpts = {}): Disciple {
     traits,
     rank: o.rank ?? '外门',
     realm,
-    cultivation: realm > 0 ? Math.floor(rand(g) * REALMS[realm].need * 0.6) : 0,
+    cultivation: realm > 0 ? Math.floor(rand(g) * (REALMS[realm].need ?? 0) * 0.6) : 0,
     neili: 0,
     stamina: 100,
     injury: 0,
@@ -171,6 +171,6 @@ export function turnLabel(turn: number) {
   const y = Math.floor(turn / 36) + 1;
   const m = Math.floor((turn % 36) / 3);
   const x = turn % 3;
-  return `天元${y === 1 ? '元' : y}年${['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'][m]}月${['上', '中', '下'][x]}旬`;
+  return `天元${y === 1 ? '元' : y}年${MONTHS[m]}${XUN[x]}`;
 }
 export const yearLabel = (turn: number) => turnLabel(turn).replace(/年.*/, '年');

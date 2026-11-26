@@ -23,7 +23,7 @@ export const REALMS = [
   { name: '一流', need: 8000, base: 0.4, mult: 2.05, hp: 350, neili: 180, life: 10 },
   { name: '绝顶', need: 36000, base: 0.28, mult: 2.6, hp: 500, neili: 300, life: 15 },
   { name: '宗师', need: 45000, base: 0.16, mult: 3.3, hp: 660, neili: 480, life: 20 },
-  { name: '大宗师', need: Infinity, base: 0, mult: 4.2, hp: 850, neili: 750, life: 30 },
+  { name: '大宗师', need: null, base: 0, mult: 4.2, hp: 850, neili: 750, life: 30 },
 ];
 
 // ===== 身份 =====
@@ -50,32 +50,35 @@ export const TASKS: Record<TaskKind, { desc: string; stamina: number }> = {
 };
 
 // ===== 建筑 =====
-export const BUILDINGS: Record<BuildingId, { desc: string; base: { silver: number; iron?: number }; effect: (lv: number) => string }> = {
-  正殿: { desc: '门派门面，决定弟子上限与拜师者质量', base: { silver: 300 }, effect: lv => `弟子上限 ${6 + lv * 4}` },
-  练武场: { desc: '修炼加成', base: { silver: 200, iron: 10 }, effect: lv => `修炼 +${lv * 10}%，突破 +${lv}%` },
-  藏经阁: { desc: '研习加成与秘籍收藏上限', base: { silver: 250 }, effect: lv => `研习 +${lv * 8}%，收藏上限 ${8 + lv * 5}` },
-  丹房: { desc: '每月自动消耗药材炼制丹药', base: { silver: 300, iron: 20 }, effect: lv => lv ? `每月炼丹 ${lv} 炉` : '未建造' },
-  药圃: { desc: '每旬产出药材', base: { silver: 150 }, effect: lv => `药材 +${lv * 3}/旬` },
-  农田: { desc: '每旬产出粮食，农耕加成', base: { silver: 120 }, effect: lv => `粮食 +${lv * 4}/旬，农耕 +${lv * 15}%` },
-  坊市: { desc: '每旬产出银两，经营加成，可购买秘籍', base: { silver: 250 }, effect: lv => `银两 +${lv * MARKET_INCOME}/旬，经营 +${lv * 15}%` },
-  演武堂: { desc: '提高本派应战表现', base: { silver: 230, iron: 8 }, effect: lv => `大会与切磋伤害 +${lv * SPARRING_PER_LEVEL}%` },
-  护山大阵: { desc: '门派战中庇护守山弟子', base: { silver: 320, iron: 15 }, effect: lv => `守方气血与攻防 +${lv * DEFENSE_PER_LEVEL}%` },
-  铁匠铺: { desc: '每月消耗精铁打造兵器', base: { silver: 220, iron: 30 }, effect: lv => lv ? `每月打造 ${lv} 件` : '未建造' },
+export interface BuildingDef {
+  desc: string;
+  base: { silver: number; iron?: number };
+  effect: string;
+  unbuilt?: string;
+  values: { base?: number; perLevel: number | keyof typeof BALANCE }[];
+}
+export const BUILDINGS: Record<BuildingId, BuildingDef> = {
+  正殿: { desc: '门派门面，决定弟子上限与拜师者质量', base: { silver: 300 }, effect: '弟子上限 {0}', values: [{ base: 6, perLevel: 4 }] },
+  练武场: { desc: '修炼加成', base: { silver: 200, iron: 10 }, effect: '修炼 +{0}%，突破 +{1}%', values: [{ perLevel: 10 }, { perLevel: 1 }] },
+  藏经阁: { desc: '研习加成与秘籍收藏上限', base: { silver: 250 }, effect: '研习 +{0}%，收藏上限 {1}', values: [{ perLevel: 8 }, { base: 8, perLevel: 5 }] },
+  丹房: { desc: '每月自动消耗药材炼制丹药', base: { silver: 300, iron: 20 }, effect: '每月炼丹 {0} 炉', unbuilt: '未建造', values: [{ perLevel: 1 }] },
+  药圃: { desc: '每旬产出药材', base: { silver: 150 }, effect: '药材 +{0}/旬', values: [{ perLevel: 3 }] },
+  农田: { desc: '每旬产出粮食，农耕加成', base: { silver: 120 }, effect: '粮食 +{0}/旬，农耕 +{1}%', values: [{ perLevel: 4 }, { perLevel: 15 }] },
+  坊市: { desc: '每旬产出银两，经营加成，可购买秘籍', base: { silver: 250 }, effect: '银两 +{0}/旬，经营 +{1}%', values: [{ perLevel: 'marketIncome' }, { perLevel: 15 }] },
+  演武堂: { desc: '提高本派应战表现', base: { silver: 230, iron: 8 }, effect: '大会与切磋伤害 +{0}%', values: [{ perLevel: 'sparringPerLevel' }] },
+  护山大阵: { desc: '门派战中庇护守山弟子', base: { silver: 320, iron: 15 }, effect: '守方气血与攻防 +{0}%', values: [{ perLevel: 'defensePerLevel' }] },
+  铁匠铺: { desc: '每月消耗精铁打造兵器', base: { silver: 220, iron: 30 }, effect: '每月打造 {0} 件', unbuilt: '未建造', values: [{ perLevel: 1 }] },
 };
-export const MAX_BUILDING_LEVEL = 10;
-export const SPARRING_PER_LEVEL = 3;
-export const DEFENSE_PER_LEVEL = 5;
-export const AUCTION_MONTH = 10; // 冬月
-export const MARKET_INCOME = 16;
-export const wageFor = (rank: Rank, realm: number) => Math.round(RANKS[rank].wage * (1 + 0.2 * realm));
-export const maintenance = (b: Record<BuildingId, number>) => Math.round(Object.values(b).reduce((s, lv) => s + Math.pow(lv, 1.6) * 5, 0));
+export const BALANCE = {
+  maxBuildingLevel: 10,
+  sparringPerLevel: 3,
+  defensePerLevel: 5,
+  auctionMonth: 10, // 冬月
+  marketIncome: 16,
+  tournamentTurn: 26, // 九月下旬
+};
 export const RANK_LOYALTY: Record<Rank, number> = { 掌门: 50, 长老: 20, 亲传: 14, 内门: 7, 外门: 0 };
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
-export const buildingCost = (id: BuildingId, lv: number) => {
-  const b = BUILDINGS[id].base;
-  const f = Math.pow(1.8, lv);
-  return { silver: Math.round(b.silver * f), iron: Math.round(Math.max(lv >= 5 ? 8 : 0, b.iron ?? 0) * f) };
-};
 
 // ===== 门派称号 =====
 export const SECT_TITLES = [
@@ -88,4 +91,3 @@ export const SECT_TITLES = [
 
 export const XUN = ['上旬', '中旬', '下旬'];
 export const MONTHS = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
-export const TOURNAMENT_TURN = 8 * 3 + 2; // 九月下旬

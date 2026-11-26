@@ -1,4 +1,4 @@
-import { REALMS, SPARRING_PER_LEVEL } from '../data/core';
+import { BALANCE, REALMS } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { attrFactor, mainNeigong, maxHp, maxNeili, traitMod } from './disciple';
@@ -56,7 +56,7 @@ export function toFighter(d: Disciple, scale = 1): Fighter {
 }
 
 export function sparringFighter(g: GameState, d: Disciple): Fighter {
-  return { ...toFighter(d), damageBonus: g.buildings['演武堂'] * SPARRING_PER_LEVEL / 100 };
+  return { ...toFighter(d), damageBonus: g.buildings['演武堂'] * BALANCE.sparringPerLevel / 100 };
 }
 
 export interface FightResult {

@@ -1,4 +1,5 @@
-import { ATTR_KEYS, ATTR_NAMES, RANK_LOYALTY, REALMS, MARKET_INCOME, TASKS, TOURNAMENT_TURN, maintenance } from '../data/core';
+import { BALANCE, ATTR_KEYS, ATTR_NAMES, RANK_LOYALTY, REALMS, TASKS } from '../data/core';
+import { maintenance } from './economy';
 import { ITEMS, ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { REGION_MAP } from '../data/world';
@@ -98,7 +99,7 @@ export function advanceTurn(g: GameState) {
 
   // —— 建筑产出
   prod.grain += g.buildings['农田'] * 4;
-  prod.silver += g.buildings['坊市'] * MARKET_INCOME;
+  prod.silver += g.buildings['坊市'] * BALANCE.marketIncome;
   prod.herbs += g.buildings['药圃'] * 3;
   for (const k of Object.keys(prod) as (keyof typeof prod)[]) g.res[k] += Math.round(prod[k]);
 
@@ -156,7 +157,7 @@ export function advanceTurn(g: GameState) {
     monthlyWorld(g);
     offerSectEvent(g, false);
   }
-  if (g.turn % 36 === TOURNAMENT_TURN) runTournament(g);
+  if (g.turn % 36 === BALANCE.tournamentTurn) runTournament(g);
 
   // —— 年终
   if (g.turn % 36 === 35) yearEnd(g);
@@ -172,7 +173,7 @@ export function advanceTurn(g: GameState) {
 export function tryBreakthrough(g: GameState, d: Disciple) {
   if (d.realm >= REALMS.length - 1) return;
   const need = REALMS[d.realm].need;
-  if (d.cultivation < need || d.injury > 50 || d.expedition) return;
+  if (need === null || d.cultivation < need || d.injury > 50 || d.expedition) return;
   const ng = mainNeigong(d);
   const p = clamp(REALMS[d.realm].base + (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002 + (ng ? SKILL_MAP[ng.id].grade * 0.03 : 0)
     + g.buildings['练武场'] * 0.01 + traitMod(d, 'breakthrough') + d.btBoost + d.bottleneck * 0.03, 0.02, 0.98);

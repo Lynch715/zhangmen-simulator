@@ -1,4 +1,4 @@
-import { DEFENSE_PER_LEVEL } from '../data/core';
+import { BALANCE } from '../data/core';
 import { SKILL_MAP } from '../data/skills';
 import { fight, applyAftermath, toFighter } from './combat';
 import { powerScore, turnLabel } from './disciple';
@@ -36,7 +36,7 @@ export function considerRaid(g: GameState, rival: RivalSect) {
 
 function runWar(g: GameState, rival: RivalSect, defending: boolean) {
   const a = warTeam(g.disciples.filter(d => d.id !== g.retreat?.discipleId)), b = warTeam(rival.members);
-  const guard = defending ? 1 + g.buildings['护山大阵'] * DEFENSE_PER_LEVEL / 100 : 1;
+  const guard = defending ? 1 + g.buildings['护山大阵'] * BALANCE.defensePerLevel / 100 : 1;
   const playerFighters = a.map(d => toFighter(d, guard));
   const rivalFighters = b.map(d => toFighter(d));
   const detail = [
@@ -44,7 +44,7 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
     `${g.sectName}出战：${a.map(d => d.name).join('、')}`,
     `${rival.name}出战：${b.map(d => d.name).join('、')}`,
   ];
-  if (guard > 1) detail.push(`护山大阵庇护本派，攻防与气血 +${g.buildings['护山大阵'] * DEFENSE_PER_LEVEL}%`);
+  if (guard > 1) detail.push(`护山大阵庇护本派，攻防与气血 +${g.buildings['护山大阵'] * BALANCE.defensePerLevel}%`);
   let i = 0, j = 0;
   while (i < TEAM_SIZE && j < TEAM_SIZE) {
     const d = a[i], enemy = b[j], A = playerFighters[i], B = rivalFighters[j];

@@ -1,6 +1,11 @@
+/// <reference types="node" />
+
 // 无界面批量模拟：npm run sim -- [年数] [种子]
 // 用简单 AI 策略自动经营，输出数值统计，用于调平衡。
-import { REALMS, buildingCost, BUILDING_IDS, MAX_BUILDING_LEVEL, TOURNAMENT_TURN, wageFor } from '../data/core';
+import { readFileSync } from 'node:fs';
+import { DATA_TABLES, installBaseData } from '../engine/gameData';
+import { BALANCE, REALMS, BUILDING_IDS } from '../data/core';
+import { buildingCost, wageFor } from '../engine/economy';
 import { ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { REGIONS } from '../data/world';
@@ -15,7 +20,10 @@ import { alive, auctionOpen, capacity, heroRanking, marketPrice, sectRanking } f
 import { pick, rand } from '../engine/rng';
 import type { GameState } from '../engine/types';
 
-declare const process: { argv: string[] };
+const files = Object.keys(DATA_TABLES).map(name => [
+  name, JSON.parse(readFileSync(new URL(`../../public/data/${name}.json`, import.meta.url), 'utf8')),
+]);
+installBaseData(Object.fromEntries(files));
 const years = Number(process.argv[2] ?? 10);
 const seed = Number(process.argv[3] ?? 12345);
 const g: GameState = newGame('青云门', '', '正', seed);
@@ -41,7 +49,7 @@ function ai(g: GameState) {
   // 建筑
   for (const [b, target] of buildingPlan) {
     const c = buildingCost(b, g.buildings[b]);
-    if (g.buildings[b] < Math.min(MAX_BUILDING_LEVEL, target) && g.res.silver > c.silver * 1.15 + 300 && g.res.iron >= c.iron) {
+    if (g.buildings[b] < Math.min(BALANCE.maxBuildingLevel, target) && g.res.silver > c.silver * 1.15 + 300 && g.res.iron >= c.iron) {
       upgradeBuilding(g, b);
       break;
     }
@@ -92,8 +100,8 @@ function ai(g: GameState) {
   if (g.res.grain < ds.length * 3 && g.res.silver > 1400) buyGrain(g, 50);
   const needSilver = g.res.silver < 650 + g.turn * 6;
   let farmers = 0, traders = 0, miners = 0;
-  const prepare = g.turn % 36 >= TOURNAMENT_TURN - 3 && g.turn % 36 <= TOURNAMENT_TURN;
-  if (g.turn % 36 === TOURNAMENT_TURN - 3) {
+  const prepare = g.turn % 36 >= BALANCE.tournamentTurn - 3 && g.turn % 36 <= BALANCE.tournamentTurn;
+  if (g.turn % 36 === BALANCE.tournamentTurn - 3) {
     g.tournamentEntrants = [];
     for (const d of best.filter(d => !d.expedition).slice(0, 2)) toggleEntrant(g, d.id);
   }
@@ -109,7 +117,7 @@ function ai(g: GameState) {
     if (needGrain && farmers < 2 && d.rank !== '掌门') { d.task = { kind: '农耕' }; farmers++; continue; }
     if (needSilver && traders < 2 && d.rank !== '掌门') { d.task = { kind: '经营' }; traders++; continue; }
     if (g.res.iron < 180 && miners < 1 && g.turn > 36 && d.realm < 2 && d.rank !== '掌门') { d.task = { kind: '采矿' }; miners++; continue; }
-    if (d.cultivation >= REALMS[d.realm].need * 0.9 && g.items['pojing'] > 0) applyItem(g, d, 'pojing');
+    if (d.cultivation >= (REALMS[d.realm].need ?? Infinity) * 0.9 && g.items['pojing'] > 0) applyItem(g, d, 'pojing');
     if (g.items['peiyuan'] > 0 && d.realm >= 1) applyItem(g, d, 'peiyuan');
     // 研习可学的最好武学
     const learnable = g.library.map(id => SKILL_MAP[id]).filter(s => !canLearn(d, s)).sort((a, b) => b.grade - a.grade);

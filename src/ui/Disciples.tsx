@@ -69,7 +69,7 @@ export function Disciples() {
             <td className={d.rank === '掌门' ? 'gold' : ''}>{d.rank}</td>
             <td>{d.age}</td>
             <td><div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><Realm r={d.realm} />
-              <Bar v={d.cultivation} max={REALMS[d.realm].need} w={50} color={d.cultivation >= REALMS[d.realm].need ? 'var(--red)' : 'var(--gold)'} /></div></td>
+              <Bar v={d.cultivation} max={REALMS[d.realm].need ?? Infinity} w={50} color={d.cultivation >= (REALMS[d.realm].need ?? Infinity) ? 'var(--red)' : 'var(--gold)'} /></div></td>
             <td><AptTag attrs={d.attrs} /></td>
             {ATTR_KEYS.map(k => <td key={k} style={{ color: attrColor(d.attrs[k]) }}>{d.attrs[k]}</td>)}
             <td>{powerScore(d)}</td>
@@ -102,7 +102,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
       {dead && <span className="red">已故/离派</span>}
     </div>
     <div className="kv">
-      <span>修为</span><span>{Math.round(d.cultivation)} / {REALMS[d.realm].need === Infinity ? '—' : REALMS[d.realm].need} {d.bottleneck > 0 && <span className="red">（瓶颈×{d.bottleneck}）</span>}{d.btBoost > 0 && <span className="green"> 突破+{Math.round(d.btBoost * 100)}%</span>}</span>
+      <span>修为</span><span>{Math.round(d.cultivation)} / {REALMS[d.realm].need ?? '—'} {d.bottleneck > 0 && <span className="red">（瓶颈×{d.bottleneck}）</span>}{d.btBoost > 0 && <span className="green"> 突破+{Math.round(d.btBoost * 100)}%</span>}</span>
       <span>修炼速度</span><span>{cr.value}/旬 <span className="faint">= 基础{cr.parts.base} ×属性{cr.parts.attr.toFixed(2)} ×性格{cr.parts.trait.toFixed(2)} ×练武场{cr.parts.building.toFixed(2)} ×内功{cr.parts.neigong.toFixed(2)} ×状态{cr.parts.state.toFixed(2)}</span></span>
       <span>气血 / 内力</span><span>{maxHp(d)} / {Math.round(d.neili)}·{maxNeili(d)}</span>
       <span>战力</span><span>{powerScore(d)}　战绩 {d.wins}胜{d.losses}负　名望 {d.fame}</span>
