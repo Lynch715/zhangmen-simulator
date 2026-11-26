@@ -1,11 +1,14 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ITEM_MAP } from '../../data/items';
 import { SKILL_MAP } from '../../data/skills';
-import { migrateSave, newGame } from '../game';
+import { loadGame, migrateSave, newGame, saveGame } from '../game';
 import { activateGameData, validateMod } from '../gameData';
-import { advanceTurn } from '../turn';
+import { advanceTurn, applyItem } from '../turn';
 
-afterEach(() => activateGameData());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  activateGameData();
+});
 
 it('覆盖武学并追加物品，切换到普通存档时恢复默认表', () => {
   const mod = validateMod({
@@ -39,6 +42,44 @@ it('给出 mod 错误字段路径，校验失败时继续使用原数据', () =>
     validateMod({ version: 1, tables: { world: { SECTS: [{ id: 'wudang', skills: ['missing'] }] } } }),
   ).toThrow(/world\.SECTS\.wudang\.skills：找不到引用 missing/);
   expect(SKILL_MAP.tuna.name).toBe(name);
+});
+
+it('保存并重读后，以随档恢复的 mod 实际结算追加物品', () => {
+  let data: string | null = null;
+  vi.stubGlobal('localStorage', {
+    getItem: () => data,
+    setItem: (_key: string, value: string) => {
+      data = value;
+    },
+  });
+  const mod = validateMod({
+    version: 1,
+    tables: {
+      items: {
+        ITEMS: [
+          { id: 'ningxin', name: '凝心散', kind: '丹药', grade: 1, desc: '心情 +7', price: 80, use: { mood: 7 } },
+        ],
+      },
+      skills: { SKILLS: [{ id: 'tuna', name: '新编吐纳法' }] },
+    },
+  });
+  activateGameData(mod);
+  const g = newGame('青云门', '掌门', '正', 17);
+  g.mod = mod;
+  g.items.ningxin = 1;
+  saveGame(g);
+  activateGameData();
+  expect(ITEM_MAP.ningxin).toBeUndefined();
+  const restored = loadGame('auto')!;
+  expect(restored.mod).toEqual(mod);
+  expect(restored.rngState).toBe(g.rngState);
+  activateGameData(restored.mod);
+  expect(SKILL_MAP.tuna.name).toBe('新编吐纳法');
+  const disciple = restored.disciples[0];
+  const { mood } = disciple;
+  expect(applyItem(restored, disciple, 'ningxin')).toContain('凝心散');
+  expect(disciple.mood).toBe(mood + 7);
+  expect(restored.items.ningxin).toBe(0);
 });
 
 it('年终仅记录一次快照，并在 v4 旧档中初始化年鉴与指引', () => {
