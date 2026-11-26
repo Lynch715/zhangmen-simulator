@@ -6,7 +6,7 @@ import { TRAIT_MAP } from '../data/traits';
 import { REGIONS, REGION_MAP } from '../data/world';
 import { aptitudeScore, canLearn, cultivateRate, learnRate, maxHp, maxNeili, powerScore } from '../engine/disciple';
 import { dismiss, setRank, toggleEntrant } from '../engine/game';
-import { useItem } from '../engine/turn';
+import { applyItem } from '../engine/turn';
 import type { Disciple, GameState, Rank, TaskKind } from '../engine/types';
 import { alive, capacity } from '../engine/world';
 import { AptTag, Bar, Realm, attrColor, goodColor, useGame, useSort, warnColor } from './common';
@@ -141,7 +141,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
           <option value="">— 选择物品 —</option>
           {usable.map(([k, n]) => <option key={k} value={k}>{ITEM_MAP[k].name}×{n}（{ITEM_MAP[k].desc}）</option>)}
         </select>
-        <button disabled={!item} onClick={() => act(g => useItem(g, find(g, id), item))}>使用/装备</button>
+        <button disabled={!item} onClick={() => act(g => applyItem(g, find(g, id), item))}>使用/装备</button>
       </div>
       <div className="row" style={{ marginTop: 6 }}>
         <button onClick={() => act(g => toggleEntrant(g, id))}>{g.tournamentEntrants.includes(id) ? '取消武林大会报名' : '报名武林大会'}</button>

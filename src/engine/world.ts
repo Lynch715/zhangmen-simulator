@@ -4,10 +4,24 @@ import { GRADE_NAMES, SKILLS, SKILL_MAP } from '../data/skills';
 import { REGION_MAP, SECTS } from '../data/world';
 import { aptitudeScore, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
 import { chance, clamp, pick, rand, randInt, weighted } from './rng';
-import type { Candidate, Disciple, GameState, LogEntry, RivalSect } from './types';
+import type { Alignment, Candidate, Disciple, GameState, LogEntry, RivalSect } from './types';
+
+const LOG_DETAIL_LIMIT = 300;
+
+export function trimLogDetails(entries: LogEntry[]) {
+  for (let i = 0; i < entries.length - LOG_DETAIL_LIMIT; i++) delete entries[i].detail;
+}
+
+export function playerAlign(g: GameState): Alignment {
+  if (g.align > 25) return '正';
+  if (g.align < -25) return '邪';
+  return '中';
+}
 
 export function log(g: GameState, kind: LogEntry['kind'], text: string, detail?: string[], important = false) {
   g.log.push({ turn: g.turn, kind, text, detail, important });
+  const expired = g.log.at(-LOG_DETAIL_LIMIT - 1);
+  if (expired?.detail) delete expired.detail;
   if (g.log.length > 1500) g.log.splice(0, g.log.length - 1500);
 }
 
@@ -92,8 +106,8 @@ export function monthlyWorld(g: GameState) {
     }
     r.fame = Math.round(r.fame + r.power * 0.4 + randInt(g, -20, 20));
     // 关系自然变化
-    const playerAlign = g.align > 25 ? '正' : g.align < -25 ? '邪' : '中';
-    if (r.align !== '中' && playerAlign !== '中') r.relation += r.align === playerAlign ? 0.5 : -0.8;
+    const alignment = playerAlign(g);
+    if (r.align !== '中' && alignment !== '中') r.relation += r.align === alignment ? 0.5 : -0.8;
     r.relation = clamp(r.relation, -100, 100);
   }
   // 随机江湖事件
@@ -167,7 +181,7 @@ export function heroRanking(g: GameState, n = 20) {
 }
 export function sectRanking(g: GameState) {
   const list = g.rivals.map(r => ({ name: r.name, align: r.align, power: sectPower(r.members), fame: r.fame, members: r.members.length, player: false }));
-  list.push({ name: g.sectName, align: g.align > 25 ? '正' : g.align < -25 ? '邪' : '中', power: sectPower(alive(g)), fame: g.fame, members: alive(g).length, player: true });
+  list.push({ name: g.sectName, align: playerAlign(g), power: sectPower(alive(g)), fame: g.fame, members: alive(g).length, player: true });
   return list.sort((a, b) => b.power - a.power);
 }
 

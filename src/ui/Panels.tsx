@@ -7,7 +7,7 @@ import { REGIONS } from '../data/world';
 import { canLearn, turnLabel } from '../engine/disciple';
 import { RES_PRICE, ally, buyItem, buySkill, exchangeSkill, forgetSkill, gift, recruit, sellItem, sellRes, toggleEntrant, upgradeBuilding, visit } from '../engine/game';
 import type { LogKind } from '../engine/types';
-import { alive, capacity, heroRanking, libraryCap, rankWage, sectRanking, sectTitle } from '../engine/world';
+import { alive, capacity, heroRanking, libraryCap, playerAlign, rankWage, sectRanking, sectTitle } from '../engine/world';
 import { Bar, Realm, attrColor, useGame } from './common';
 
 // ===== 总览 =====
@@ -15,6 +15,7 @@ export function Overview() {
   const { g } = useGame();
   const ds = alive(g);
   const t = sectTitle(g.fame);
+  const alignment = playerAlign(g);
   const nextT = SECT_TITLES.find(x => x.fame > g.fame);
   const toT = (TOURNAMENT_TURN - (g.turn % 36) + 36) % 36;
   const imp = g.log.filter(l => l.important).slice(-14).reverse();
@@ -26,7 +27,7 @@ export function Overview() {
       <div className="card"><div className="dim">门派称号</div><div className="gold" style={{ fontSize: 18 }}>{t}</div>
         {nextT && <><Bar v={g.fame} max={nextT.fame} /><div className="faint">距「{nextT.name}」还需声望 {nextT.fame - g.fame}</div></>}</div>
       <div className="card"><div className="dim">实力排名</div><div style={{ fontSize: 18 }}>第 {sr.findIndex(s => s.player) + 1} / {sr.length}</div><div className="faint">门派实力 = 前五高手战力之和</div></div>
-      <div className="card"><div className="dim">门风（正邪）</div><div style={{ fontSize: 18 }} className={g.align > 25 ? 'blue' : g.align < -25 ? 'red' : ''}>{g.align > 25 ? '正' : g.align < -25 ? '邪' : '中立'} {g.align}</div><Bar v={g.align + 100} max={200} color={g.align >= 0 ? 'var(--blue)' : 'var(--red)'} /></div>
+      <div className="card"><div className="dim">门风（正邪）</div><div style={{ fontSize: 18 }} className={alignment === '正' ? 'blue' : alignment === '邪' ? 'red' : ''}>{alignment === '中' ? '中立' : alignment} {g.align}</div><Bar v={g.align + 100} max={200} color={g.align >= 0 ? 'var(--blue)' : 'var(--red)'} /></div>
       <div className="card"><div className="dim">武林大会</div><div style={{ fontSize: 18 }}>{toT === 0 ? '本旬举行！' : `${toT} 旬后`}</div><div className="faint">参赛：{g.tournamentEntrants.map(id => ds.find(d => d.id === id)?.name).filter(Boolean).join('、') || '未报名（在弟子详情中报名）'}</div></div>
     </div>
     <div className="grid g3">
@@ -220,9 +221,9 @@ export function Jianghu() {
 // ===== 武林大会 =====
 export function Tournament() {
   const { g, act } = useGame();
-  const [yi, setYi] = useState(g.tournaments.length - 1);
+  const [selectedYear, setSelectedYear] = useState<number>();
   const [m, setM] = useState<string[] | null>(null);
-  const t = g.tournaments[yi];
+  const t = g.tournaments.find(x => x.year === selectedYear) ?? g.tournaments.at(-1);
   const ds = alive(g);
   return <div>
     <h2>武林大会</h2>
@@ -236,14 +237,14 @@ export function Tournament() {
       <div className="row" style={{ marginTop: 12 }}>
         <h3 style={{ margin: 0 }}>天元{t.year}年 · 冠军 <span className="gold">{t.champion}</span>（{t.championSect}）· 本派最佳：{t.playerBest}</h3>
         <span className="sp" />
-        <select value={yi} onChange={e => { setYi(+e.target.value); setM(null); }}>{g.tournaments.map((x, i) => <option key={i} value={i}>天元{x.year}年</option>)}</select>
+        <select value={t.year} onChange={e => { setSelectedYear(+e.target.value); setM(null); }}>{g.tournaments.map(x => <option key={x.year} value={x.year}>天元{x.year}年</option>)}</select>
       </div>
       <div className="bracket card" style={{ marginTop: 8 }}>
         {t.rounds.map((r, ri) => <div className="col" key={ri}>
           <div className="dim">{['十六强', '八强', '半决赛', '决赛'][ri]}</div>
           {r.map((x, i) => <div key={i} className={`m ${x.aSect === g.sectName || x.bSect === g.sectName ? 'mine' : ''}`} onClick={() => x.log.length && setM(x.log)} title={x.log.length ? '点击查看战报' : ''}>
-            <div className={x.winner === x.a ? 'w' : 'faint'}>{x.a} <span className="faint">{x.aSect}</span></div>
-            <div className={x.winner === x.b ? 'w' : 'faint'}>{x.b} <span className="faint">{x.bSect}</span></div>
+            <div className={x.winnerId === x.aId ? 'w' : 'faint'}>{x.a} <span className="faint">{x.aSect}</span></div>
+            <div className={x.winnerId === x.bId ? 'w' : 'faint'}>{x.b} <span className="faint">{x.bSect}</span></div>
           </div>)}
         </div>)}
       </div>

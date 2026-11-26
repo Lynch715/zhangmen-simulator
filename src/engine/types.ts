@@ -122,8 +122,12 @@ export interface LogEntry {
 
 export interface TournamentResult {
   year: number;
-  rounds: { a: string; b: string; winner: string; aSect: string; bSect: string; log: string[] }[][];
+  rounds: {
+    a: string; b: string; aId: string; bId: string; winnerId?: string;
+    aSect: string; bSect: string; log: string[];
+  }[][];
   champion: string;
+  championId?: string;
   championSect: string;
   playerBest: string;
 }

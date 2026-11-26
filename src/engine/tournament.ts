@@ -51,7 +51,7 @@ export function runTournament(g: GameState) {
       placement.set(l.d, r);
       next.push(w);
       const keep = a.player || b.player || cur.length === 2;
-      matches.push({ a: a.d.name, b: b.d.name, aSect: a.sect, bSect: b.sect, winner: w.d.name, log: keep ? res.log : [] });
+      matches.push({ a: a.d.name, b: b.d.name, aSect: a.sect, bSect: b.sect, aId: a.d.id, bId: b.d.id, winnerId: w.d.id, log: keep ? res.log : [] });
     }
     result.rounds.push(matches);
     cur = next;
@@ -60,6 +60,7 @@ export function runTournament(g: GameState) {
   const champ = cur[0];
   placement.set(champ.d, 4);
   result.champion = champ.d.name;
+  result.championId = champ.d.id;
   result.championSect = champ.sect;
 
   const PLACE = ['十六强', '八强', '四强', '亚军', '冠军'];

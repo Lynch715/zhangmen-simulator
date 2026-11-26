@@ -5,8 +5,9 @@ import { SKILL_MAP } from '../data/skills';
 import { REGIONS } from '../data/world';
 import { canLearn, powerScore } from '../engine/disciple';
 import { newGame, recruit, setRank, toggleEntrant, upgradeBuilding } from '../engine/game';
-import { advanceTurn, useItem } from '../engine/turn';
+import { advanceTurn, applyItem } from '../engine/turn';
 import { alive, capacity, heroRanking, sectRanking } from '../engine/world';
+import { pick, rand } from '../engine/rng';
 import type { GameState } from '../engine/types';
 
 declare const process: { argv: string[] };
@@ -35,19 +36,19 @@ function ai(g: GameState) {
   let farmers = 0, traders = 0;
   for (const d of [...ds].sort((a, b) => a.realm - b.realm)) {
     if (d.expedition) continue;
-    if (d.injury > 40) { d.task = { kind: '休养' }; if (g.items['huichun'] > 0) useItem(g, d, 'huichun'); else if (g.items['jinchuang'] > 0) useItem(g, d, 'jinchuang'); continue; }
+    if (d.injury > 40) { d.task = { kind: '休养' }; if (g.items['huichun'] > 0) applyItem(g, d, 'huichun'); else if (g.items['jinchuang'] > 0) applyItem(g, d, 'jinchuang'); continue; }
     if (d.stamina < 25) { d.task = { kind: '休养' }; continue; }
     if (needGrain && farmers < 2 && d.rank !== '掌门') { d.task = { kind: '农耕' }; farmers++; continue; }
     if (needSilver && traders < 2 && d.rank !== '掌门') { d.task = { kind: '经营' }; traders++; continue; }
-    if (d.cultivation >= REALMS[d.realm].need * 0.9 && g.items['pojing'] > 0) useItem(g, d, 'pojing');
-    if (g.items['peiyuan'] > 0 && d.realm >= 1) useItem(g, d, 'peiyuan');
+    if (d.cultivation >= REALMS[d.realm].need * 0.9 && g.items['pojing'] > 0) applyItem(g, d, 'pojing');
+    if (g.items['peiyuan'] > 0 && d.realm >= 1) applyItem(g, d, 'peiyuan');
     // 研习可学的最好武学
     const learnable = g.library.map(id => SKILL_MAP[id]).filter(s => !canLearn(d, s)).sort((a, b) => b.grade - a.grade);
-    const r = Math.random();
+    const r = rand(g);
     if (r < 0.15 && d.injury < 10) {
       const reg = REGIONS.filter(x => x.danger <= d.realm + 1);
-      d.task = { kind: '历练', regionId: reg[Math.floor(Math.random() * reg.length)].id };
-    } else if (r < 0.55 && learnable.length) d.task = { kind: '研习', skillId: learnable[Math.floor(Math.random() * Math.min(3, learnable.length))].id };
+      d.task = { kind: '历练', regionId: pick(g, reg).id };
+    } else if (r < 0.55 && learnable.length) d.task = { kind: '研习', skillId: pick(g, learnable.slice(0, 3)).id };
     else d.task = { kind: '修炼' };
   }
   // 大会人选

@@ -6,9 +6,9 @@ import { addHistory, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, toFighter } from './combat';
 import { clamp, randInt } from './rng';
 import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
-import { alive, capacity, genRival, libraryCap, log, refreshCandidates, refreshMarket } from './world';
+import { alive, capacity, genRival, libraryCap, log, playerAlign, refreshCandidates, refreshMarket, trimLogDetails } from './world';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export const ORIGINS: Record<Alignment, { label: string; desc: string; skills: string[]; library: string[]; align: number }> = {
   正: { label: '玄门正宗', desc: '道家传承，纯阳功配清风剑法，正道中人多有好感。', skills: ['chunyang', 'qingfeng', 'tiyun'], library: ['chunyang', 'qingfeng', 'tiyun', 'tuna', 'jichujian', 'luohan'], align: 40 },
@@ -150,7 +150,9 @@ export function gift(g: GameState, rid: string) {
   const cost = 200 + Math.round(r.power * 3);
   if (g.res.silver < cost) return fail(`银两不足（需${cost}）`);
   g.res.silver -= cost;
-  const v = randInt(g, 6, 14) - (r.align !== '中' && (g.align > 25 ? '正' : g.align < -25 ? '邪' : '中') !== r.align && (g.align > 25 || g.align < -25) ? 5 : 0);
+  const alignment = playerAlign(g);
+  const opposed = alignment !== '中' && r.align !== '中' && alignment !== r.align;
+  const v = randInt(g, 6, 14) - (opposed ? 5 : 0);
   r.relation = clamp(r.relation + v, -100, 100);
   log(g, '江湖', `向${r.name}赠礼（${cost}两），关系 +${v}。`);
   return `关系 +${v}`;
@@ -223,6 +225,30 @@ export function listSaves(): Record<string, { time: number; name: string; turn: 
 }
 export function loadGame(slot: string): GameState | null {
   const s = listSaves() as unknown as Record<string, { data: GameState }>;
-  return s[slot]?.data ?? null;
+  return migrateSave(s[slot]?.data);
+}
+/** 本地存档与导入文件共用迁移入口。 */
+export function migrateSave(raw: unknown): GameState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const g = raw as GameState;
+  if (!Number.isInteger(g.version) || g.version < 1 || g.version > SAVE_VERSION
+      || !Array.isArray(g.disciples) || !Array.isArray(g.rivals)
+      || !Array.isArray(g.tournaments) || !Array.isArray(g.log)
+      || !g.res || !g.items || !g.buildings || !g.market) return null;
+  if (g.version === 1) {
+    for (const t of g.tournaments) {
+      t.rounds.forEach((round, ri) => round.forEach((m, mi) => {
+        const old = m as typeof m & { winner?: string };
+        m.aId = `旧档-${t.year}-${ri}-${mi}-甲`;
+        m.bId = `旧档-${t.year}-${ri}-${mi}-乙`;
+        if (m.a !== m.b) m.winnerId = old.winner === m.a ? m.aId : old.winner === m.b ? m.bId : undefined;
+        delete old.winner;
+      }));
+      t.championId = t.rounds.at(-1)?.[0]?.winnerId;
+    }
+    trimLogDetails(g.log);
+    g.version = 2;
+  }
+  return g;
 }
 export type { Disciple };

@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "sim": "tsx src/sim/simulate.ts"
+    "sim": "node --import tsx src/sim/simulate.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -22,6 +23,7 @@
     "oxlint": "^1.94.0",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^4.1.12"
   }
 }

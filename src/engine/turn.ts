@@ -148,7 +148,7 @@ export function advanceTurn(g: GameState) {
   if (g.turn % 3 === 0) { refreshCandidates(g); refreshMarket(g); }
 }
 
-function tryBreakthrough(g: GameState, d: Disciple) {
+export function tryBreakthrough(g: GameState, d: Disciple) {
   if (d.realm >= REALMS.length - 1) return;
   const need = REALMS[d.realm].need;
   if (d.cultivation < need || d.injury > 50 || d.expedition) return;
@@ -223,14 +223,16 @@ function yearEnd(g: GameState) {
   log(g, '系统', `${turnLabel(g.turn + 1)}，新的一年开始了。`);
 }
 
-export function useItem(g: GameState, d: Disciple, itemId: string): string {
+export function applyItem(g: GameState, d: Disciple, itemId: string): string {
   const it = ITEM_MAP[itemId];
-  if (!it || !(g.items[itemId] > 0)) return '物品不足';
+  if (!it || !(g.items[itemId] > 0)) return '×物品不足';
   if (it.kind === '兵器') {
     if (d.weapon) g.items[d.weapon] = (g.items[d.weapon] ?? 0) + 1;
     d.weapon = itemId;
     g.items[itemId]--;
-    return `${d.name}装备了${it.name}`;
+    const text = `${d.name}装备了${it.name}`;
+    log(g, '人事', text);
+    return text;
   }
   const u = it.use!;
   const parts: string[] = [];

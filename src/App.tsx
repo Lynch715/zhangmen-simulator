@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { turnLabel } from './engine/disciple';
-import { ORIGINS, listSaves, loadGame, newGame, saveGame } from './engine/game';
+import { ORIGINS, listSaves, loadGame, migrateSave, newGame, saveGame } from './engine/game';
 import { advanceTurn } from './engine/turn';
 import type { Alignment, GameState } from './engine/types';
 import { sectTitle } from './engine/world';
@@ -94,7 +94,14 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
           const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${g.sectName}-${g.turn}.json`; a.click();
         }}>导出文件</button>
         <button className="small" onClick={() => file.current?.click()}>导入文件</button>
-        <input ref={file} type="file" accept=".json" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) { onLoad(JSON.parse(await f.text())); setOpen(false); } }} />
+        <input ref={file} type="file" accept=".json" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) {
+          try {
+            const loaded = migrateSave(JSON.parse(await f.text()));
+            if (!loaded) throw new Error('存档版本或格式不受支持');
+            onLoad(loaded);
+            setOpen(false);
+          } catch { alert('无法导入存档，请检查 JSON 文件和存档版本。'); }
+        } }} />
         <span className="sp" />
         <button className="small" onClick={() => { if (confirm('放弃当前进度，重新开派？（自动存档会被覆盖）')) { localStorage.removeItem('zhangmen-saves'); location.reload(); } }}>重开</button>
       </div>
