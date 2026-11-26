@@ -1,0 +1,228 @@
+import { BUILDING_IDS, RANKS, RANK_LIMITS, buildingCost } from '../data/core';
+import { ITEM_MAP } from '../data/items';
+import { GRADE_PRICE, SKILL_MAP } from '../data/skills';
+import { SECTS } from '../data/world';
+import { addHistory, genDisciple, powerScore } from './disciple';
+import { applyAftermath, fight, toFighter } from './combat';
+import { clamp, randInt } from './rng';
+import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
+import { alive, capacity, genRival, libraryCap, log, refreshCandidates, refreshMarket } from './world';
+
+export const SAVE_VERSION = 1;
+
+export const ORIGINS: Record<Alignment, { label: string; desc: string; skills: string[]; library: string[]; align: number }> = {
+  正: { label: '玄门正宗', desc: '道家传承，纯阳功配清风剑法，正道中人多有好感。', skills: ['chunyang', 'qingfeng', 'tiyun'], library: ['chunyang', 'qingfeng', 'tiyun', 'tuna', 'jichujian', 'luohan'], align: 40 },
+  中: { label: '江湖草莽', desc: '镖局出身，混元功配狂风快刀，起家银两更多。', skills: ['hunyuan', 'kuangfeng', 'caoshang'], library: ['hunyuan', 'kuangfeng', 'caoshang', 'tuna', 'wuhudao', 'changquan'], align: 0 },
+  邪: { label: '旁门左道', desc: '邪派弃徒，血煞功配黑煞掌，进境快但正道不容。', skills: ['xuesha', 'heisha', 'caoshang', 'feihuang'], library: ['xuesha', 'heisha', 'caoshang', 'tuna', 'feihuang', 'tantui'], align: -40 },
+};
+
+export function newGame(sectName: string, leaderName: string, origin: Alignment, seed = Date.now() % 2147483647): GameState {
+  const o = ORIGINS[origin];
+  const g: GameState = {
+    version: SAVE_VERSION, seed, rngState: seed, turn: 0, sectName, align: o.align, fame: 50,
+    res: { silver: origin === '中' ? 800 : 500, grain: 300, herbs: 30, iron: 20 },
+    items: { jinchuang: 3, peiyuan: 1 },
+    buildings: Object.fromEntries(BUILDING_IDS.map(b => [b, 0])) as Record<BuildingId, number>,
+    library: [...o.library], disciples: [], graveyard: [], candidates: [], rivals: [], log: [], tournaments: [],
+    tournamentEntrants: [], market: { skills: [], items: [] },
+    stats: { recruited: 0, breakthroughs: 0, battlesWon: 0, battlesLost: 0, deaths: 0, deserted: 0 }, nextId: 1,
+  };
+  g.buildings['正殿'] = 1; g.buildings['练武场'] = 1; g.buildings['藏经阁'] = 1; g.buildings['农田'] = 1;
+  const zm = genDisciple(g, { quality: 58, realm: 2, rank: '掌门', age: [30, 36], skills: o.skills });
+  if (leaderName) zm.name = leaderName;
+  zm.loyalty = 100;
+  zm.task = { kind: '修炼' };
+  g.disciples.push(zm);
+  addHistory(g, zm, `开创${sectName}`);
+  for (let i = 0; i < 3; i++) {
+    const d = genDisciple(g, { quality: 40, skills: ['tuna'] });
+    g.disciples.push(d);
+  }
+  g.rivals = SECTS.map(s => genRival(g, s));
+  refreshCandidates(g);
+  refreshMarket(g);
+  g.log = [];
+  log(g, '系统', `${zm.name}于天元元年正月开山立派，${sectName}自此创立！（${o.label}）`, [o.desc], true);
+  return g;
+}
+
+// ===== 玩家操作（全部返回提示文字；失败以「×」开头） =====
+const fail = (s: string) => '×' + s;
+
+export function recruit(g: GameState, idx: number) {
+  const c = g.candidates[idx];
+  if (!c) return fail('无此人');
+  if (alive(g).length >= capacity(g)) return fail(`弟子已满（上限${capacity(g)}，升级正殿）`);
+  if (g.res.silver < c.cost) return fail('银两不足');
+  g.res.silver -= c.cost;
+  c.disciple.joinedTurn = g.turn;
+  c.disciple.task = { kind: '修炼' };
+  g.disciples.push(c.disciple);
+  g.candidates.splice(idx, 1);
+  g.stats.recruited++;
+  addHistory(g, c.disciple, `拜入${g.sectName}`);
+  log(g, '招徒', `${c.disciple.name}拜入门下，成为外门弟子。（安家银${c.cost}）`);
+  return `${c.disciple.name}拜入门下`;
+}
+
+export function dismiss(g: GameState, id: string) {
+  const d = g.disciples.find(x => x.id === id);
+  if (!d || d.rank === '掌门') return fail('不可');
+  g.disciples = g.disciples.filter(x => x !== d);
+  g.tournamentEntrants = g.tournamentEntrants.filter(x => x !== id);
+  for (const o of alive(g)) o.loyalty = clamp(o.loyalty - 2, 0, 100);
+  log(g, '人事', `${d.name}被逐出师门。众弟子心有戚戚。`);
+  return `已将${d.name}逐出师门`;
+}
+
+export function setRank(g: GameState, id: string, rank: Rank) {
+  const d = g.disciples.find(x => x.id === id);
+  if (!d || d.rank === '掌门' || rank === '掌门') return fail('不可');
+  const lim = RANK_LIMITS[rank];
+  if (lim && alive(g).filter(x => x.rank === rank).length >= lim) return fail(`${rank}名额已满（${lim}）`);
+  const req: Partial<Record<Rank, number>> = { 内门: 1, 亲传: 2, 长老: 3 };
+  if ((req[rank] ?? 0) > d.realm) return fail(`境界不足`);
+  const up = RANKS[rank].order < RANKS[d.rank].order;
+  d.loyalty = clamp(d.loyalty + (up ? 15 : -25), 0, 100);
+  d.mood = clamp(d.mood + (up ? 10 : -20), 0, 100);
+  log(g, '人事', `${d.name}由${d.rank}${up ? '晋升' : '贬为'}${rank}。`);
+  addHistory(g, d, `${up ? '晋升' : '贬为'}${rank}`);
+  d.rank = rank;
+  return `${d.name}现为${rank}`;
+}
+
+export function upgradeBuilding(g: GameState, id: BuildingId) {
+  const lv = g.buildings[id];
+  if (lv >= 5) return fail('已满级');
+  const c = buildingCost(id, lv);
+  if (g.res.silver < c.silver || g.res.iron < c.iron) return fail('资源不足');
+  g.res.silver -= c.silver; g.res.iron -= c.iron;
+  g.buildings[id]++;
+  log(g, '经营', `${id}${lv ? '升至' : '建成'}${g.buildings[id]}级。（银${c.silver}${c.iron ? ' 铁' + c.iron : ''}）`);
+  if (id === '坊市' && lv === 0) refreshMarket(g);
+  return `${id}升至${g.buildings[id]}级`;
+}
+
+export function buySkill(g: GameState, sid: string) {
+  const s = SKILL_MAP[sid];
+  const price = GRADE_PRICE[s.grade];
+  if (g.res.silver < price) return fail('银两不足');
+  if (g.library.length >= libraryCap(g)) return fail('藏经阁已满');
+  g.res.silver -= price;
+  g.library.push(sid);
+  g.market.skills = g.market.skills.filter(x => x !== sid);
+  log(g, '经营', `于坊市购得秘籍《${s.name}》，花费${price}两。`);
+  return `购得《${s.name}》`;
+}
+export function buyItem(g: GameState, idx: number) {
+  const id = g.market.items[idx];
+  const it = ITEM_MAP[id];
+  if (!it) return fail('无货');
+  if (g.res.silver < it.price) return fail('银两不足');
+  g.res.silver -= it.price;
+  g.items[id] = (g.items[id] ?? 0) + 1;
+  g.market.items.splice(idx, 1);
+  return `购得${it.name}`;
+}
+export function sellItem(g: GameState, id: string) {
+  const it = ITEM_MAP[id];
+  if (!(g.items[id] > 0)) return fail('无此物');
+  const v = Math.round(it.price * 0.5);
+  g.items[id]--; g.res.silver += v;
+  return `卖出${it.name}，得银${v}`;
+}
+export const RES_PRICE = { herbs: 2, iron: 4, grain: 1 } as const;
+export function sellRes(g: GameState, k: keyof typeof RES_PRICE, n: number) {
+  n = Math.min(n, g.res[k]);
+  if (n <= 0) return fail('数量不足');
+  g.res[k] -= n; const v = n * RES_PRICE[k]; g.res.silver += v;
+  return `卖出${n}，得银${v}`;
+}
+export function forgetSkill(g: GameState, sid: string) {
+  g.library = g.library.filter(x => x !== sid);
+  const v = Math.round(GRADE_PRICE[SKILL_MAP[sid].grade] * 0.4);
+  g.res.silver += v;
+  return `《${SKILL_MAP[sid].name}》已转卖，得银${v}（已学弟子不受影响）`;
+}
+
+export function gift(g: GameState, rid: string) {
+  const r = g.rivals.find(x => x.id === rid)!;
+  const cost = 200 + Math.round(r.power * 3);
+  if (g.res.silver < cost) return fail(`银两不足（需${cost}）`);
+  g.res.silver -= cost;
+  const v = randInt(g, 6, 14) - (r.align !== '中' && (g.align > 25 ? '正' : g.align < -25 ? '邪' : '中') !== r.align && (g.align > 25 || g.align < -25) ? 5 : 0);
+  r.relation = clamp(r.relation + v, -100, 100);
+  log(g, '江湖', `向${r.name}赠礼（${cost}两），关系 +${v}。`);
+  return `关系 +${v}`;
+}
+export function ally(g: GameState, rid: string) {
+  const r = g.rivals.find(x => x.id === rid)!;
+  if (r.allied) { r.allied = false; r.relation -= 20; log(g, '江湖', `与${r.name}解除盟约。`); return '已解盟'; }
+  if (r.relation < 60) return fail('关系需达到 60');
+  r.allied = true;
+  log(g, '江湖', `与${r.name}缔结盟约！`, undefined, true);
+  return `与${r.name}结盟`;
+}
+
+/** 拜山切磋：派出弟子与对方同境界成员比试 */
+export function visit(g: GameState, rid: string, did: string) {
+  const r = g.rivals.find(x => x.id === rid)!;
+  const d = alive(g).find(x => x.id === did);
+  if (!d || d.expedition) return fail('该弟子不在山门');
+  if (g.turn < r.cooldown) return fail('近期已拜访过');
+  const opp = [...r.members].filter(m => m.alive).sort((a, b) => Math.abs(a.realm - d.realm) - Math.abs(b.realm - d.realm) || powerScore(b) - powerScore(a))[0];
+  if (!opp) return fail('对方无人');
+  r.cooldown = g.turn + 6;
+  const A = toFighter(d), B = toFighter(opp);
+  const res = fight(g, A, B, `${d.name}拜访${r.name}，与${opp.name}切磋`);
+  applyAftermath(d, A, res.hpRatio[0], false);
+  const powerF = Math.sqrt(r.power);
+  if (res.winner === 0) {
+    const f = Math.round(powerF * 6 * (1 + (opp.realm - d.realm) * 0.5));
+    g.fame += Math.max(5, f); d.fame += Math.max(5, f); d.wins++;
+    r.relation += r.align === '正' ? 2 : -4;
+    log(g, '江湖', `${d.name}拜访${r.name}，胜${opp.name}一招！声望 +${Math.max(5, f)}`, res.log, true);
+    addHistory(g, d, `切磋胜${r.name}${opp.name}`);
+  } else {
+    d.losses++;
+    r.relation += 1;
+    d.cultivation += 30;
+    log(g, '江湖', `${d.name}拜访${r.name}，不敌${opp.name}，颇有所得（修为+30）。`, res.log);
+  }
+  return res.winner === 0 ? '切磋获胜' : '切磋落败';
+}
+
+export function toggleEntrant(g: GameState, id: string) {
+  if (g.tournamentEntrants.includes(id)) g.tournamentEntrants = g.tournamentEntrants.filter(x => x !== id);
+  else if (g.tournamentEntrants.length < 2) g.tournamentEntrants.push(id);
+  else return fail('最多派 2 人');
+  return '已更新';
+}
+
+export function exchangeSkill(g: GameState, rid: string, sid: string) {
+  const r = g.rivals.find(x => x.id === rid)!;
+  if (!r.allied) return fail('需结盟');
+  const s = SKILL_MAP[sid];
+  const price = Math.round(GRADE_PRICE[s.grade] * 0.6);
+  if (g.res.silver < price) return fail(`需${price}两`);
+  if (g.library.length >= libraryCap(g)) return fail('藏经阁已满');
+  g.res.silver -= price; g.library.push(sid); r.relation -= 5;
+  log(g, '江湖', `盟友${r.name}以${price}两的价格传授《${s.name}》抄本。`, undefined, true);
+  return `获得《${s.name}》`;
+}
+
+// ===== 存档 =====
+const KEY = 'zhangmen-saves';
+export function saveGame(g: GameState, slot = 'auto') {
+  const all = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+  all[slot] = { time: Date.now(), name: g.sectName, turn: g.turn, data: g };
+  localStorage.setItem(KEY, JSON.stringify(all));
+}
+export function listSaves(): Record<string, { time: number; name: string; turn: number }> {
+  try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; }
+}
+export function loadGame(slot: string): GameState | null {
+  const s = listSaves() as unknown as Record<string, { data: GameState }>;
+  return s[slot]?.data ?? null;
+}
+export type { Disciple };

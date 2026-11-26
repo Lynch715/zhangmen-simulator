@@ -1,0 +1,292 @@
+import { useState } from 'react';
+import { ATTR_KEYS, ATTR_NAMES, BUILDINGS, BUILDING_IDS, REALMS, SECT_TITLES, TOURNAMENT_TURN, buildingCost, maintenance } from '../data/core';
+import { ITEM_MAP } from '../data/items';
+import { GRADE_NAMES, GRADE_PRICE, SKILL_MAP } from '../data/skills';
+import { TRAIT_MAP } from '../data/traits';
+import { REGIONS } from '../data/world';
+import { canLearn, turnLabel } from '../engine/disciple';
+import { RES_PRICE, ally, buyItem, buySkill, exchangeSkill, forgetSkill, gift, recruit, sellItem, sellRes, toggleEntrant, upgradeBuilding, visit } from '../engine/game';
+import type { LogKind } from '../engine/types';
+import { alive, capacity, heroRanking, libraryCap, rankWage, sectRanking, sectTitle } from '../engine/world';
+import { Bar, Realm, attrColor, useGame } from './common';
+
+// ===== 总览 =====
+export function Overview() {
+  const { g } = useGame();
+  const ds = alive(g);
+  const t = sectTitle(g.fame);
+  const nextT = SECT_TITLES.find(x => x.fame > g.fame);
+  const toT = (TOURNAMENT_TURN - (g.turn % 36) + 36) % 36;
+  const imp = g.log.filter(l => l.important).slice(-14).reverse();
+  const tasks: Record<string, number> = {};
+  for (const d of ds) { const k = d.expedition ? '历练中' : d.task.kind; tasks[k] = (tasks[k] ?? 0) + 1; }
+  const sr = sectRanking(g);
+  return <div className="grid" style={{ gap: 14 }}>
+    <div className="grid g4">
+      <div className="card"><div className="dim">门派称号</div><div className="gold" style={{ fontSize: 18 }}>{t}</div>
+        {nextT && <><Bar v={g.fame} max={nextT.fame} /><div className="faint">距「{nextT.name}」还需声望 {nextT.fame - g.fame}</div></>}</div>
+      <div className="card"><div className="dim">实力排名</div><div style={{ fontSize: 18 }}>第 {sr.findIndex(s => s.player) + 1} / {sr.length}</div><div className="faint">门派实力 = 前五高手战力之和</div></div>
+      <div className="card"><div className="dim">门风（正邪）</div><div style={{ fontSize: 18 }} className={g.align > 25 ? 'blue' : g.align < -25 ? 'red' : ''}>{g.align > 25 ? '正' : g.align < -25 ? '邪' : '中立'} {g.align}</div><Bar v={g.align + 100} max={200} color={g.align >= 0 ? 'var(--blue)' : 'var(--red)'} /></div>
+      <div className="card"><div className="dim">武林大会</div><div style={{ fontSize: 18 }}>{toT === 0 ? '本旬举行！' : `${toT} 旬后`}</div><div className="faint">参赛：{g.tournamentEntrants.map(id => ds.find(d => d.id === id)?.name).filter(Boolean).join('、') || '未报名（在弟子详情中报名）'}</div></div>
+    </div>
+    <div className="grid g3">
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>门派概况</h3>
+        <div className="kv">
+          <span>弟子</span><span>{ds.length} / {capacity(g)}</span>
+          <span>境界分布</span><span>{REALMS.map((r, i) => ({ r, n: ds.filter(d => d.realm === i).length })).filter(x => x.n).map(x => `${x.r.name}${x.n}`).join(' ')}</span>
+          <span>差事分布</span><span>{Object.entries(tasks).map(([k, n]) => `${k}${n}`).join(' ')}</span>
+          <span>每旬口粮</span><span>{ds.length}</span>
+          <span>每月月钱</span><span>{rankWage(g)} 两</span>
+          <span>建筑维护</span><span>{maintenance(g.buildings)} 两/月</span>
+          <span>秘籍</span><span>{g.library.length} / {libraryCap(g)}</span>
+          <span>累计</span><span>招收{g.stats.recruited} 突破{g.stats.breakthroughs} 胜{g.stats.battlesWon}负{g.stats.battlesLost} 亡故{g.stats.deaths} 叛离{g.stats.deserted}</span>
+        </div>
+      </div>
+      <div className="card" style={{ gridColumn: 'span 2' }}>
+        <h3 style={{ marginTop: 0 }}>大事记</h3>
+        {g.turn < 36 && <div className="dim" style={{ fontSize: 12, marginBottom: 8 }}>
+          开派须知：①月钱与建筑维护每月扣银，记得派人「经营」或建坊市；②每人每旬吃粮 1，粮少时派人「农耕」；③体力低于 5 会被迫休息；④在「弟子」页为每人分派差事，空格键过一旬；⑤九月下旬武林大会，提前报名。
+        </div>}
+        <div className="log">{imp.map((l, i) => <div key={i} className="e imp"><span className="t">{turnLabel(l.turn)}</span>{l.text}</div>)}</div>
+      </div>
+    </div>
+  </div>;
+}
+
+// ===== 招徒 =====
+export function Recruit() {
+  const { g, act } = useGame();
+  return <div>
+    <h2>山门 · 拜师者</h2>
+    <p className="dim">每月初刷新。属性为掌门目测的大致范围（掌门悟性越高越准）。当前弟子 {alive(g).length}/{capacity(g)}。</p>
+    <div className="card">
+      <table>
+        <thead><tr><th>姓名</th><th>年龄</th>{ATTR_KEYS.map(k => <th key={k}>{ATTR_NAMES[k]}</th>)}<th>性格</th><th>根底</th><th>安家银</th><th></th></tr></thead>
+        <tbody>{g.candidates.map((c, i) => <tr key={c.disciple.id}>
+          <td>{c.disciple.name} <span className="faint">{c.disciple.gender}</span></td>
+          <td>{c.disciple.age}</td>
+          {ATTR_KEYS.map(k => <td key={k} style={{ color: attrColor((c.view[k][0] + c.view[k][1]) / 2) }}>{c.view[k][0]}–{c.view[k][1]}</td>)}
+          <td>{c.disciple.traits.map(t => <span key={t} className="tag" title={TRAIT_MAP[t].desc}>{t}</span>)}</td>
+          <td className="dim">{c.disciple.skills.map(s => SKILL_MAP[s.id].name).join('、') || '—'}</td>
+          <td>{c.cost}</td>
+          <td><button onClick={() => act(g => recruit(g, i))}>收为弟子</button></td>
+        </tr>)}</tbody>
+      </table>
+      {!g.candidates.length && <p className="faint">本月已无人拜山。</p>}
+    </div>
+  </div>;
+}
+
+// ===== 藏经阁 =====
+export function Library() {
+  const { g, act } = useGame();
+  const ds = alive(g);
+  const list = [...g.library].sort((a, b) => SKILL_MAP[b].grade - SKILL_MAP[a].grade);
+  return <div>
+    <h2>藏经阁（{g.library.length}/{libraryCap(g)}）</h2>
+    <div className="card">
+      <table>
+        <thead><tr><th>秘籍</th><th>品阶</th><th>类型</th><th>正邪</th><th>威力</th><th>难度</th><th>层数</th><th>属性</th><th>要求</th><th>已学/在学</th><th>可学人数</th><th></th></tr></thead>
+        <tbody>{list.map(id => {
+          const s = SKILL_MAP[id];
+          const learned = ds.filter(d => d.skills.some(x => x.id === id && x.level > 0));
+          const learning = ds.filter(d => d.task.kind === '研习' && d.task.skillId === id);
+          const can = ds.filter(d => !canLearn(d, s)).length;
+          return <tr key={id} title={s.desc}>
+            <td className="gold">{s.name}</td><td>{GRADE_NAMES[s.grade]}</td><td>{s.type}</td>
+            <td className={s.align === '正' ? 'blue' : s.align === '邪' ? 'red' : 'dim'}>{s.align}</td>
+            <td>{s.power}</td><td>{s.difficulty}</td><td>{s.maxLevel}</td>
+            <td className="dim">{Object.entries(s.scale).map(([k, v]) => `${ATTR_NAMES[k as keyof typeof ATTR_NAMES]}×${v}`).join(' ')}</td>
+            <td className="dim">{s.req?.realm ? REALMS[s.req.realm].name : ''}{Object.entries(s.req?.attrs ?? {}).map(([k, v]) => ` ${ATTR_NAMES[k as keyof typeof ATTR_NAMES]}≥${v}`).join('')}{s.grade > 2 ? ` ${s.grade >= 5 ? '长老' : s.grade === 4 ? '亲传' : '内门'}以上` : ''}</td>
+            <td>{learned.length} / {learning.length}</td>
+            <td>{can}</td>
+            <td><button className="small" onClick={() => { if (confirm(`转卖《${s.name}》？`)) act(g => forgetSkill(g, id)); }}>转卖</button></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    <p className="faint">研习进度/旬 = 10 × 悟性/50 × 性格 × (1+藏经阁×8%) × (1+传功) × 状态 ÷ 难度 ÷ (1+当前层数×15%)，满 100 进一层。</p>
+  </div>;
+}
+
+// ===== 建筑 =====
+export function Buildings() {
+  const { g, act } = useGame();
+  return <div>
+    <h2>门派建筑</h2>
+    <div className="grid g4">{BUILDING_IDS.map(id => {
+      const lv = g.buildings[id]; const c = buildingCost(id, lv); const b = BUILDINGS[id];
+      return <div className="card" key={id}>
+        <div className="row"><span className="gold" style={{ fontSize: 16 }}>{id}</span><span className="sp" /><span>{'◆'.repeat(lv)}<span className="faint">{'◇'.repeat(5 - lv)}</span></span></div>
+        <div className="dim" style={{ fontSize: 12, minHeight: 36 }}>{b.desc}</div>
+        <div>当前：{b.effect(lv)}</div>
+        {lv < 5 ? <><div className="faint">下一级：{b.effect(lv + 1)}</div>
+          <div className="row" style={{ marginTop: 6 }}><span className="dim">银{c.silver}{c.iron ? ` 铁${c.iron}` : ''}</span><span className="sp" />
+            <button disabled={g.res.silver < c.silver || g.res.iron < c.iron} onClick={() => act(g => upgradeBuilding(g, id))}>{lv ? '升级' : '建造'}</button></div></>
+          : <div className="gold">已满级</div>}
+      </div>;
+    })}</div>
+    <p className="faint">每月建筑维护费：{maintenance(g.buildings)} 两（∑ 等级^1.6 × 5）</p>
+  </div>;
+}
+
+// ===== 仓库与坊市 =====
+export function Storage() {
+  const { g, act } = useGame();
+  const inv = Object.entries(g.items).filter(([, n]) => n > 0);
+  return <div className="grid g2">
+    <div>
+      <h2>仓库</h2>
+      <div className="card">
+        <table><thead><tr><th>物品</th><th>类别</th><th>效果</th><th>数量</th><th></th></tr></thead>
+          <tbody>{inv.map(([k, n]) => <tr key={k}><td>{ITEM_MAP[k].name}</td><td className="dim">{ITEM_MAP[k].kind}</td><td className="dim">{ITEM_MAP[k].desc}</td><td>{n}</td>
+            <td><button className="small" onClick={() => act(g => sellItem(g, k))}>卖({Math.round(ITEM_MAP[k].price / 2)})</button></td></tr>)}</tbody></table>
+        {!inv.length && <p className="faint">空空如也。</p>}
+        <p className="faint">在弟子详情中服用丹药、装备兵器。丹房/铁匠铺每月末自动生产。</p>
+      </div>
+      <h3>出售物资</h3>
+      <div className="card row">
+        {(Object.keys(RES_PRICE) as (keyof typeof RES_PRICE)[]).map(k => <span key={k} className="row">
+          {{ herbs: '药材', iron: '精铁', grain: '粮食' }[k]}（{RES_PRICE[k]}两）
+          <button className="small" onClick={() => act(g => sellRes(g, k, 10))}>卖10</button>
+          <button className="small" onClick={() => act(g => sellRes(g, k, 100))}>卖100</button></span>)}
+      </div>
+    </div>
+    <div>
+      <h2>坊市</h2>
+      {g.buildings['坊市'] <= 0 ? <div className="card faint">尚未建造坊市。</div> : <div className="card">
+        <h3 style={{ marginTop: 0 }}>秘籍</h3>
+        <table><tbody>{g.market.skills.map(id => { const s = SKILL_MAP[id]; return <tr key={id} title={s.desc}><td className="gold">{s.name}</td><td className="dim">{GRADE_NAMES[s.grade]}·{s.type}</td><td>{GRADE_PRICE[s.grade]}两</td>
+          <td><button className="small" onClick={() => act(g => buySkill(g, id))}>购买</button></td></tr>; })}</tbody></table>
+        {!g.market.skills.length && <p className="faint">本月无秘籍出售。</p>}
+        <h3>货品</h3>
+        <table><tbody>{g.market.items.map((id, i) => <tr key={i}><td>{ITEM_MAP[id].name}</td><td className="dim">{ITEM_MAP[id].desc}</td><td>{ITEM_MAP[id].price}两</td>
+          <td><button className="small" onClick={() => act(g => buyItem(g, i))}>购买</button></td></tr>)}</tbody></table>
+        <p className="faint">每月初刷新，坊市等级越高货品越多越好。</p>
+      </div>}
+      <h3>江湖地区</h3>
+      <div className="card"><table><thead><tr><th>地区</th><th>危险</th><th>特产</th><th>概况</th></tr></thead>
+        <tbody>{REGIONS.map(r => <tr key={r.id}><td>{r.name}</td><td className="red">{'★'.repeat(r.danger)}</td><td className="dim">{{ silver: '银两', herbs: '药材', iron: '精铁', fame: '声望', skill: '武学' }[r.specialty]}</td><td className="dim" style={{ whiteSpace: 'normal' }}>{r.desc}</td></tr>)}</tbody></table></div>
+    </div>
+  </div>;
+}
+
+// ===== 江湖 =====
+export function Jianghu() {
+  const { g, act } = useGame();
+  const [sel, setSel] = useState<Record<string, string>>({});
+  const ds = alive(g).filter(d => !d.expedition);
+  const hr = heroRanking(g, 30);
+  const sr = sectRanking(g);
+  return <div className="grid" style={{ gap: 14 }}>
+    <div>
+      <h2>江湖门派</h2>
+      <div className="card" style={{ overflowX: 'auto' }}>
+        <table><thead><tr><th>门派</th><th>正邪</th><th>所在</th><th>实力</th><th>声望</th><th>人数</th><th>最高境界</th><th>关系</th><th>招牌武学</th><th>外交</th></tr></thead>
+          <tbody>{g.rivals.map(r => {
+            const top = Math.max(...r.members.map(m => m.realm));
+            const sp = sr.find(x => x.name === r.name)!;
+            return <tr key={r.id} title={r.desc}>
+              <td className="gold">{r.name}{r.allied && <span className="green"> [盟]</span>}</td>
+              <td className={r.align === '正' ? 'blue' : r.align === '邪' ? 'red' : 'dim'}>{r.align}</td>
+              <td className="dim">{REGIONS.find(x => x.id === r.region)?.name}</td>
+              <td>{sp.power}</td><td>{r.fame}</td><td>{r.members.length}</td><td><Realm r={top} /></td>
+              <td style={{ color: r.relation >= 30 ? 'var(--green)' : r.relation <= -30 ? 'var(--red)' : undefined }}>{Math.round(r.relation)}</td>
+              <td className="dim">{r.skills.map(s => SKILL_MAP[s].name).join('、')}</td>
+              <td><div className="row" style={{ flexWrap: 'nowrap', gap: 4 }}>
+                <button className="small" onClick={() => act(g => gift(g, r.id))}>赠礼({200 + Math.round(r.power * 3)})</button>
+                <button className="small" onClick={() => act(g => ally(g, r.id))}>{r.allied ? '解盟' : '结盟'}</button>
+                <select value={sel[r.id] ?? ''} onChange={e => setSel({ ...sel, [r.id]: e.target.value })}>
+                  <option value="">派谁拜山…</option>{ds.map(d => <option key={d.id} value={d.id}>{d.name}·{REALMS[d.realm].name}</option>)}</select>
+                <button className="small" disabled={!sel[r.id] || g.turn < r.cooldown} onClick={() => act(g => visit(g, r.id, sel[r.id]))}>切磋</button>
+                {r.allied && <select value="" onChange={e => e.target.value && act(g => exchangeSkill(g, r.id, e.target.value))}>
+                  <option value="">求取武学…</option>{r.skills.filter(s => !g.library.includes(s)).map(s => <option key={s} value={s}>{SKILL_MAP[s].name}（{Math.round(GRADE_PRICE[SKILL_MAP[s].grade] * 0.6)}两）</option>)}</select>}
+              </div></td>
+            </tr>;
+          })}</tbody></table>
+      </div>
+      <p className="faint">关系 ≥60 可结盟；盟友可求取武学抄本。拜山切磋每派半年一次（6旬冷却）。正邪对立的门派关系会逐月恶化。</p>
+    </div>
+    <div className="grid g2">
+      <div><h3>门派排行</h3><div className="card"><table><thead><tr><th>#</th><th>门派</th><th>正邪</th><th>实力</th><th>声望</th><th>人数</th></tr></thead>
+        <tbody>{sr.map((s, i) => <tr key={s.name} className={s.player ? 'me' : ''}><td>{i + 1}</td><td>{s.name}</td><td>{s.align}</td><td>{s.power}</td><td>{s.fame}</td><td>{s.members}</td></tr>)}</tbody></table></div></div>
+      <div><h3>高手榜</h3><div className="card"><table><thead><tr><th>#</th><th>姓名</th><th>门派</th><th>境界</th><th>战力</th><th>年龄</th></tr></thead>
+        <tbody>{hr.map((h, i) => <tr key={h.d.id} className={h.player ? 'me' : ''}><td>{i + 1}</td><td>{h.d.name}</td><td>{h.sect}</td><td><Realm r={h.d.realm} /></td><td>{h.power}</td><td>{h.d.age}</td></tr>)}</tbody></table></div></div>
+    </div>
+  </div>;
+}
+
+// ===== 武林大会 =====
+export function Tournament() {
+  const { g, act } = useGame();
+  const [yi, setYi] = useState(g.tournaments.length - 1);
+  const [m, setM] = useState<string[] | null>(null);
+  const t = g.tournaments[yi];
+  const ds = alive(g);
+  return <div>
+    <h2>武林大会</h2>
+    <p className="dim">每年九月下旬于洛阳举行，十六人单败淘汰。本派最多派 2 人（不在历练中、伤势 &lt; 80）。冠军：声望+800 银+1200 并获赠精妙秘籍。</p>
+    <div className="card row">
+      <span>报名：</span>
+      {ds.map(d => <label key={d.id} className="row" style={{ gap: 2 }}>
+        <input type="checkbox" checked={g.tournamentEntrants.includes(d.id)} onChange={() => act(g => toggleEntrant(g, d.id))} />{d.name}<span className="faint">·{REALMS[d.realm].name}</span></label>)}
+    </div>
+    {t && <>
+      <div className="row" style={{ marginTop: 12 }}>
+        <h3 style={{ margin: 0 }}>天元{t.year}年 · 冠军 <span className="gold">{t.champion}</span>（{t.championSect}）· 本派最佳：{t.playerBest}</h3>
+        <span className="sp" />
+        <select value={yi} onChange={e => { setYi(+e.target.value); setM(null); }}>{g.tournaments.map((x, i) => <option key={i} value={i}>天元{x.year}年</option>)}</select>
+      </div>
+      <div className="bracket card" style={{ marginTop: 8 }}>
+        {t.rounds.map((r, ri) => <div className="col" key={ri}>
+          <div className="dim">{['十六强', '八强', '半决赛', '决赛'][ri]}</div>
+          {r.map((x, i) => <div key={i} className={`m ${x.aSect === g.sectName || x.bSect === g.sectName ? 'mine' : ''}`} onClick={() => x.log.length && setM(x.log)} title={x.log.length ? '点击查看战报' : ''}>
+            <div className={x.winner === x.a ? 'w' : 'faint'}>{x.a} <span className="faint">{x.aSect}</span></div>
+            <div className={x.winner === x.b ? 'w' : 'faint'}>{x.b} <span className="faint">{x.bSect}</span></div>
+          </div>)}
+        </div>)}
+      </div>
+      {m && <div className="card log" style={{ marginTop: 10 }}><pre style={{ margin: 0 }}>{m.join('\n')}</pre></div>}
+    </>}
+  </div>;
+}
+
+// ===== 日志 =====
+const KINDS: LogKind[] = ['系统', '修炼', '研习', '劳作', '历练', '战斗', '突破', '招徒', '江湖', '大会', '经营', '人事'];
+export function Log() {
+  const { g } = useGame();
+  const [kinds, setKinds] = useState<Set<LogKind>>(new Set(KINDS));
+  const [onlyImp, setOnlyImp] = useState(false);
+  const [n, setN] = useState(200);
+  const list = g.log.filter(l => kinds.has(l.kind) && (!onlyImp || l.important)).slice(-n).reverse();
+  return <div>
+    <div className="row"><h2>江湖纪事</h2><span className="sp" />
+      {KINDS.map(k => <label key={k} className="row" style={{ gap: 2 }}><input type="checkbox" checked={kinds.has(k)} onChange={() => { const s = new Set(kinds); if (s.has(k)) s.delete(k); else s.add(k); setKinds(s); }} />{k}</label>)}
+      <label className="row" style={{ gap: 2 }}><input type="checkbox" checked={onlyImp} onChange={() => setOnlyImp(!onlyImp)} />仅大事</label>
+    </div>
+    <div className="card log">
+      {list.map((l, i) => <LogLine key={g.log.length - i} l={l} />)}
+      {list.length >= n && <button onClick={() => setN(n + 300)}>更多…</button>}
+    </div>
+  </div>;
+}
+function LogLine({ l }: { l: import('../engine/types').LogEntry }) {
+  const [open, setOpen] = useState(false);
+  return <div className={`e ${l.important ? 'imp' : ''}`}>
+    <span className="t">{turnLabel(l.turn)}</span><span className="k">{l.kind}</span>{l.text}
+    {l.detail && <span className="gold" style={{ cursor: 'pointer' }} onClick={() => setOpen(!open)}> {open ? '［收起］' : '［详情］'}</span>}
+    {open && l.detail && <pre>{l.detail.join('\n')}</pre>}
+  </div>;
+}
+
+// ===== 名册（已故） =====
+export function Graveyard() {
+  const { g, openDisciple } = useGame();
+  return <div>
+    <h2>英灵殿</h2>
+    <div className="card"><table><thead><tr><th>姓名</th><th>身份</th><th>境界</th><th>享年</th><th>战绩</th><th>名望</th><th>结局</th></tr></thead>
+      <tbody>{[...g.graveyard].reverse().map(d => <tr key={d.id} className="click" onClick={() => openDisciple(d.id)}><td>{d.name}</td><td>{d.rank}</td><td><Realm r={d.realm} /></td><td>{d.age}</td><td>{d.wins}胜{d.losses}负</td><td>{d.fame}</td><td className="dim">{d.history[0]}</td></tr>)}</tbody></table>
+      {!g.graveyard.length && <p className="faint">尚无。</p>}</div>
+  </div>;
+}
