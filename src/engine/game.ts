@@ -24,7 +24,7 @@ import {
   trimLogDetails,
 } from './world';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export const ORIGINS: Record<
   Alignment,
@@ -65,6 +65,7 @@ export function newGame(
     seed,
     history: [],
     tutorialDismissed: 0,
+    pauseOnSeasonDecision: true,
     rngState: seed,
     turn: 0,
     sectName,
@@ -316,6 +317,7 @@ export function visit(g: GameState, rid: string, did: string) {
 
 export function toggleEntrant(g: GameState, id: string) {
   if (g.tournamentEntrants.includes(id)) g.tournamentEntrants = g.tournamentEntrants.filter((x) => x !== id);
+  else if (g.retreat?.discipleId === id) return fail('闭关中的弟子不能报名');
   else if (g.tournamentEntrants.length < 2) g.tournamentEntrants.push(id);
   else return fail('最多派 2 人');
   return '已更新';
@@ -422,6 +424,10 @@ export function migrateSave(raw: unknown): GameState | null {
     g.history = [];
     g.tutorialDismissed = 0;
     g.version = 5;
+  }
+  if (g.version === 5) {
+    g.pauseOnSeasonDecision = true;
+    g.version = 6;
   }
   return g;
 }

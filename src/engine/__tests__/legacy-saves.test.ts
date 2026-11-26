@@ -17,7 +17,8 @@ it.each([
   expect(saved.version).toBe(version);
   const before = structuredClone(saved);
   const g = migrateSave(saved)!;
-  expect(g.version).toBe(5);
+  expect(g.version).toBe(6);
+  expect(g.pauseOnSeasonDecision).toBe(true);
   expect(g.rngState).toBe(before.rngState);
   expect(g.res).toEqual(before.res);
   expect(g.disciples).toEqual(before.disciples);

@@ -204,6 +204,7 @@ export interface GameState {
   mod?: GameMod;
   history: YearRecord[];
   tutorialDismissed: number;
+  pauseOnSeasonDecision: boolean;
   rngState: number;
   turn: number; // 0-based, 36 per year
   sectName: string;

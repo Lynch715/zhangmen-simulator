@@ -5,7 +5,7 @@ import { SKILL_MAP } from '../data/skills';
 import { REGION_MAP } from '../data/world';
 import { addHistory, cultivateRate, learnRate, mainNeigong, maxNeili, traitMod, turnLabel } from './disciple';
 import { die, expeditionTurn, levelUps } from './expedition';
-import { expireDecisions, offerSectEvent } from './decisions';
+import { decisionActor, decisionStep, expireDecisions, offerSectEvent } from './decisions';
 import { finishRetreat, retreatTurn } from './leadership';
 import { detachRelations, masterBreakthrough, monthlyRelations, rivalTraining } from './relations';
 import { chance, clamp, pick, randInt, weighted } from './rng';
@@ -28,6 +28,16 @@ function logShortage(g: GameState, previousTurn: number, prefix: string, text: s
     (entry) => entry.turn === previousTurn && entry.kind === '经营' && entry.text.startsWith(prefix),
   );
   log(g, '经营', text, undefined, !ongoing);
+}
+
+/** 推进至多十二旬。返回是否因待决事件暂停。 */
+export function advanceSeason(g: GameState) {
+  const shouldPause = () =>
+    g.pauseOnSeasonDecision &&
+    g.decisions.some((p) => g.turn < p.expires && decisionStep(p) && decisionActor(g, p)?.alive);
+  const end = g.turn + 12;
+  while (g.turn < end && !g.gameOver && !shouldPause()) advanceTurn(g);
+  return !g.gameOver && shouldPause();
 }
 
 /** 推进一旬。直接修改传入的 state（调用方负责 clone）。 */

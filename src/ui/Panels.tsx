@@ -772,7 +772,7 @@ export function Tournament() {
       <h2>武林大会</h2>
       <p className="dim">
         每年{MONTHS[Math.floor(BALANCE.tournamentTurn / 3)]}
-        {XUN[BALANCE.tournamentTurn % 3]}于洛阳举行，十六人单败淘汰。本派最多派 2 人（不在历练中、伤势 &lt;
+        {XUN[BALANCE.tournamentTurn % 3]}于洛阳举行，十六人单败淘汰。本派最多派 2 人（须在山、未闭关、伤势 &lt;
         80）。冠军：声望+800 银+1200 并获赠精妙秘籍。
       </p>
       <div className="card row">
@@ -782,10 +782,12 @@ export function Tournament() {
             <input
               type="checkbox"
               checked={g.tournamentEntrants.includes(d.id)}
+              disabled={g.retreat?.discipleId === d.id}
               onChange={() => act((g) => toggleEntrant(g, d.id))}
             />
             {d.name}
             <span className="faint">·{REALMS[d.realm].name}</span>
+            {g.retreat?.discipleId === d.id && <span className="faint">·闭关中</span>}
           </label>
         ))}
       </div>
@@ -1019,6 +1021,7 @@ export function Decisions() {
     <div className="grid">
       <h2>奇遇与门务</h2>
       {g.decisions.length === 0 && <p className="faint">暂无待决之事。</p>}
+      {g.retreat && g.decisions.length > 0 && <p className="dim">掌门闭关中，可过旬或过月等待出关。</p>}
       {g.decisions.map((p) => {
         const step = decisionStep(p);
         const actor = decisionActor(g, p);

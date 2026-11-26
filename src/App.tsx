@@ -3,7 +3,7 @@ import { turnLabel } from './engine/disciple';
 import { forecastMonth } from './engine/economy';
 import { ORIGINS, clearAutoSave, listSaves, loadGame, migrateSave, newGame, saveGame } from './engine/game';
 import { activateGameData, validateMod, type GameMod } from './engine/gameData';
-import { advanceTurn } from './engine/turn';
+import { advanceSeason, advanceTurn } from './engine/turn';
 import type { Alignment, GameState } from './engine/types';
 import { refreshAuction, sectTitle } from './engine/world';
 import { GameCtx } from './ui/context';
@@ -90,11 +90,20 @@ export default function App() {
     });
   }, []);
 
-  const advance = (n: number) =>
+  const advance = (span: 1 | 3 | 'season') =>
     act((g) => {
       const last = g.log.at(-1);
-      for (let i = 0; i < n && !g.gameOver; i++) advanceTurn(g);
+      let paused = false;
+      if (span === 'season') paused = advanceSeason(g);
+      else for (let i = 0; i < span && !g.gameOver; i++) advanceTurn(g);
       saveGame(g);
+      if (paused) {
+        setTimeout(() => {
+          setTab('奇遇');
+          setDrawer(null);
+        });
+        return `已至${turnLabel(g.turn)}，有待决事项，过季暂停。`;
+      }
       const news = g.log.slice(last ? g.log.indexOf(last) + 1 : 0);
       const imp = news.filter((l) => l.important).length;
       return `已至${turnLabel(g.turn)}，新纪事 ${news.length} 条${imp ? `（大事 ${imp}）` : ''}`;
@@ -180,9 +189,24 @@ export default function App() {
           <button onClick={() => advance(3)} disabled={!!g.gameOver}>
             过一月
           </button>
-          <button onClick={() => advance(12)} disabled={!!g.gameOver}>
+          <button onClick={() => advance('season')} disabled={!!g.gameOver}>
             过一季
           </button>
+          <label className="row dim">
+            <input
+              type="checkbox"
+              checked={g.pauseOnSeasonDecision}
+              onChange={(e) => {
+                const enabled = e.currentTarget.checked;
+                act((next) => {
+                  next.pauseOnSeasonDecision = enabled;
+                  saveGame(next);
+                  return enabled ? '过季时遇事将暂停。' : '过季时将连续推进。';
+                }, true);
+              }}
+            />
+            过季时遇事暂停
+          </label>
           <SaveMenu g={g} onLoad={openSave} />
         </div>
         <div className="body">

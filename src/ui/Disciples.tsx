@@ -389,7 +389,11 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
             </button>
           </div>
           <div className="row" style={{ marginTop: 6 }}>
-            <button onClick={() => act((g) => toggleEntrant(g, id))}>
+            <button
+              disabled={g.retreat?.discipleId === id}
+              title={g.retreat?.discipleId === id ? '闭关中的弟子不能报名' : undefined}
+              onClick={() => act((g) => toggleEntrant(g, id))}
+            >
               {g.tournamentEntrants.includes(id) ? '取消武林大会报名' : '报名武林大会'}
             </button>
             {d.rank !== '掌门' && (
