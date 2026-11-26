@@ -24,7 +24,7 @@ export function preside(g: GameState) {
   if (!d || d.expedition || d.injury >= 50) return '×掌门须在山且伤势低于 50';
   g.leadershipReady = g.turn + 12;
   const members = alive(g);
-  const detail = members.map(o => {
+  const detail = members.map((o) => {
     const mood = Math.min(5, 100 - o.mood);
     const loyalty = Math.min(3, 100 - o.loyalty);
     o.mood += mood;
@@ -49,6 +49,12 @@ export function finishRetreat(g: GameState) {
   if (!g.retreat) return;
   const d = leader(g);
   if (g.turn < g.retreat.until && g.retreat.discipleId === d?.id) return;
-  log(g, '人事', g.retreat.discipleId === d?.id ? `${d?.name}闭关期满，出关处理门务。` : '掌门更替，闭关结束。', undefined, true);
+  log(
+    g,
+    '人事',
+    g.retreat.discipleId === d?.id ? `${d?.name}闭关期满，出关处理门务。` : '掌门更替，闭关结束。',
+    undefined,
+    true,
+  );
   delete g.retreat;
 }

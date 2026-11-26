@@ -94,7 +94,8 @@ export interface Resources {
   iron: number;
 }
 
-export type BuildingId = '正殿' | '练武场' | '藏经阁' | '丹房' | '药圃' | '农田' | '坊市' | '铁匠铺' | '演武堂' | '护山大阵';
+export type BuildingId =
+  '正殿' | '练武场' | '藏经阁' | '丹房' | '药圃' | '农田' | '坊市' | '铁匠铺' | '演武堂' | '护山大阵';
 
 export interface RivalSect {
   id: string;
@@ -114,7 +115,21 @@ export interface RivalSect {
   warPenaltyUntil?: number;
 }
 
-export type LogKind = '系统' | '修炼' | '研习' | '劳作' | '历练' | '战斗' | '突破' | '招徒' | '江湖' | '大会' | '经营' | '人事' | '战事' | '奇遇';
+export type LogKind =
+  | '系统'
+  | '修炼'
+  | '研习'
+  | '劳作'
+  | '历练'
+  | '战斗'
+  | '突破'
+  | '招徒'
+  | '江湖'
+  | '大会'
+  | '经营'
+  | '人事'
+  | '战事'
+  | '奇遇';
 
 export interface LogEntry {
   turn: number;
@@ -127,8 +142,14 @@ export interface LogEntry {
 export interface TournamentResult {
   year: number;
   rounds: {
-    a: string; b: string; aId: string; bId: string; winnerId?: string;
-    aSect: string; bSect: string; log: string[];
+    a: string;
+    b: string;
+    aId: string;
+    bId: string;
+    winnerId?: string;
+    aSect: string;
+    bSect: string;
+    log: string[];
   }[][];
   champion: string;
   championId?: string;
@@ -211,7 +232,14 @@ export interface GameState {
   alchemyRecipe?: string;
   auction: { year: number; items: string[] };
   market: { skills: string[]; items: string[] };
-  stats: { recruited: number; breakthroughs: number; battlesWon: number; battlesLost: number; deaths: number; deserted: number };
+  stats: {
+    recruited: number;
+    breakthroughs: number;
+    battlesWon: number;
+    battlesLost: number;
+    deaths: number;
+    deserted: number;
+  };
   nextId: number;
   gameOver?: string;
 }

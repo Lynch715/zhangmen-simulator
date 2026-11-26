@@ -3,7 +3,8 @@ import { traitMod } from './disciple';
 import type { BuildingId, Disciple, GameState, Rank } from './types';
 
 export const wageFor = (rank: Rank, realm: number) => Math.round(RANKS[rank].wage * (1 + 0.2 * realm));
-export const maintenance = (b: Record<BuildingId, number>) => Math.round(Object.values(b).reduce((s, lv) => s + Math.pow(lv, 1.6) * 5, 0));
+export const maintenance = (b: Record<BuildingId, number>) =>
+  Math.round(Object.values(b).reduce((s, lv) => s + Math.pow(lv, 1.6) * 5, 0));
 export const rankWage = (g: GameState) => g.disciples.reduce((s, d) => s + (d.alive ? wageFor(d.rank, d.realm) : 0), 0);
 
 export function farmOutput(d: Disciple, level: number) {
@@ -38,17 +39,29 @@ function workOverMonth(g: GameState, d: Disciple, job: Livelihood, output: numbe
   });
 }
 
-function estimateIncome(g: GameState, members: Disciple[], job: Livelihood, fixed: number, expense: number, estimate: (d: Disciple) => number) {
-  const shifts = members.map(d => ({ d, amounts: workOverMonth(g, d, job, estimate(d)) }));
+function estimateIncome(
+  g: GameState,
+  members: Disciple[],
+  job: Livelihood,
+  fixed: number,
+  expense: number,
+  estimate: (d: Disciple) => number,
+) {
+  const shifts = members.map((d) => ({ d, amounts: workOverMonth(g, d, job, estimate(d)) }));
   const total = Array<number>(monthLength).fill(0);
-  const add = (amounts: number[]) => amounts.forEach((v, i) => { total[i] += v; });
+  const add = (amounts: number[]) =>
+    amounts.forEach((v, i) => {
+      total[i] += v;
+    });
   for (const { d, amounts } of shifts) if (d.task.kind === job) add(amounts);
   const monthlyIncome = () => total.reduce((n, amount) => n + Math.round(amount + fixed), 0);
   const income = monthlyIncome();
   let additionalWorkers: number | null = null;
   if (income < expense) {
     const candidates = shifts
-      .filter(({ d }) => d.task.kind !== '经营' && d.task.kind !== '农耕' && !d.expedition && g.retreat?.discipleId !== d.id)
+      .filter(
+        ({ d }) => d.task.kind !== '经营' && d.task.kind !== '农耕' && !d.expedition && g.retreat?.discipleId !== d.id,
+      )
       .map(({ amounts }) => ({ amounts, value: amounts.reduce((n, v) => n + v, 0) }))
       .filter(({ value }) => value > 0)
       .sort((a, b) => b.value - a.value);
@@ -63,17 +76,19 @@ function estimateIncome(g: GameState, members: Disciple[], job: Livelihood, fixe
   return { laborIncome: income - fixed * monthLength, net: income - expense, additionalWorkers };
 }
 
-const monthsOfStock = (stock: number, net: number) => net < 0 ? Math.max(0, stock) / -net : Infinity;
+const monthsOfStock = (stock: number, net: number) => (net < 0 ? Math.max(0, stock) / -net : Infinity);
 
 /** 未来三旬固定收支。按现有人员、差事、建筑及可预见的休养估算。 */
 export function forecastMonth(g: GameState) {
-  const members = g.disciples.filter(d => d.alive);
+  const members = g.disciples.filter((d) => d.alive);
   const expense = { wages: rankWage(g), maintenance: maintenance(g.buildings) };
   const market = marketOutput(g);
-  const silver = estimateIncome(g, members, '经营', market, expense.wages + expense.maintenance, d => tradeOutput(d, g.buildings['坊市']));
+  const silver = estimateIncome(g, members, '经营', market, expense.wages + expense.maintenance, (d) =>
+    tradeOutput(d, g.buildings['坊市']),
+  );
   const fields = fieldOutput(g);
   const consumption = members.length * monthLength;
-  const grain = estimateIncome(g, members, '农耕', fields, consumption, d => farmOutput(d, g.buildings['农田']));
+  const grain = estimateIncome(g, members, '农耕', fields, consumption, (d) => farmOutput(d, g.buildings['农田']));
   return {
     income: { trade: silver.laborIncome, market: market * monthLength },
     expense,

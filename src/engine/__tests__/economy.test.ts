@@ -63,8 +63,10 @@ it('连续欠薪和断粮各只记一次大事，恢复供应后重新计为大�
   const g = start();
   g.buildings['农田'] = 0;
   g.res.silver = g.res.grain = 0;
-  const advanceMonth = () => { for (let i = 0; i < 3; i++) advanceTurn(g); };
-  const priorities = (prefix: string) => g.log.filter(e => e.text.startsWith(prefix)).map(e => e.important);
+  const advanceMonth = () => {
+    for (let i = 0; i < 3; i++) advanceTurn(g);
+  };
+  const priorities = (prefix: string) => g.log.filter((e) => e.text.startsWith(prefix)).map((e) => e.important);
   advanceMonth();
   advanceMonth();
   expect(priorities('银两不足，无法发放月钱')).toEqual([true, false]);

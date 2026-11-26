@@ -21,7 +21,12 @@ export interface TraitDef {
 
 export const TRAITS: TraitDef[] = [
   { name: '勤奋', desc: '修炼与研习 +20%', mod: { cultivate: 0.2, learn: 0.2 }, exclusive: ['懒散'] },
-  { name: '懒散', desc: '修炼与研习 -20%，心情易好', mod: { cultivate: -0.2, learn: -0.2, moodPerTurn: 1 }, exclusive: ['勤奋'] },
+  {
+    name: '懒散',
+    desc: '修炼与研习 -20%，心情易好',
+    mod: { cultivate: -0.2, learn: -0.2, moodPerTurn: 1 },
+    exclusive: ['勤奋'],
+  },
   { name: '聪慧', desc: '研习 +25%', mod: { learn: 0.25 } },
   { name: '愚钝', desc: '研习 -20%，劳作 +15%', mod: { learn: -0.2, labor: 0.15 } },
   { name: '好胜', desc: '战斗伤害 +10%', mod: { combat: 0.1 } },
@@ -39,4 +44,4 @@ export const TRAITS: TraitDef[] = [
   { name: '强健', desc: '养伤更快，劳作 +10%', mod: { heal: 0.4, labor: 0.1 }, exclusive: ['体弱'] },
   { name: '武痴', desc: '研习 +15%，劳作 -30%', mod: { learn: 0.15, labor: -0.3 } },
 ];
-export const TRAIT_MAP = Object.fromEntries(TRAITS.map(t => [t.name, t]));
+export const TRAIT_MAP = Object.fromEntries(TRAITS.map((t) => [t.name, t]));

@@ -1,7 +1,12 @@
 import type { AttrKey, BuildingId, Rank, TaskKind } from '../engine/types';
 
 export const ATTR_NAMES: Record<AttrKey, string> = {
-  gengu: '根骨', wuxing: '悟性', shenfa: '身法', bili: '臂力', fuyuan: '福缘', xinxing: '心性',
+  gengu: '根骨',
+  wuxing: '悟性',
+  shenfa: '身法',
+  bili: '臂力',
+  fuyuan: '福缘',
+  xinxing: '心性',
 };
 export const ATTR_KEYS: AttrKey[] = ['gengu', 'wuxing', 'shenfa', 'bili', 'fuyuan', 'xinxing'];
 
@@ -58,16 +63,63 @@ export interface BuildingDef {
   values: { base?: number; perLevel: number | keyof typeof BALANCE }[];
 }
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
-  正殿: { desc: '门派门面，决定弟子上限与拜师者质量', base: { silver: 300 }, effect: '弟子上限 {0}', values: [{ base: 6, perLevel: 4 }] },
-  练武场: { desc: '修炼加成', base: { silver: 200, iron: 10 }, effect: '修炼 +{0}%，突破 +{1}%', values: [{ perLevel: 10 }, { perLevel: 1 }] },
-  藏经阁: { desc: '研习加成与秘籍收藏上限', base: { silver: 250 }, effect: '研习 +{0}%，收藏上限 {1}', values: [{ perLevel: 8 }, { base: 8, perLevel: 5 }] },
-  丹房: { desc: '每月自动消耗药材炼制丹药', base: { silver: 300, iron: 20 }, effect: '每月炼丹 {0} 炉', unbuilt: '未建造', values: [{ perLevel: 1 }] },
+  正殿: {
+    desc: '门派门面，决定弟子上限与拜师者质量',
+    base: { silver: 300 },
+    effect: '弟子上限 {0}',
+    values: [{ base: 6, perLevel: 4 }],
+  },
+  练武场: {
+    desc: '修炼加成',
+    base: { silver: 200, iron: 10 },
+    effect: '修炼 +{0}%，突破 +{1}%',
+    values: [{ perLevel: 10 }, { perLevel: 1 }],
+  },
+  藏经阁: {
+    desc: '研习加成与秘籍收藏上限',
+    base: { silver: 250 },
+    effect: '研习 +{0}%，收藏上限 {1}',
+    values: [{ perLevel: 8 }, { base: 8, perLevel: 5 }],
+  },
+  丹房: {
+    desc: '每月自动消耗药材炼制丹药',
+    base: { silver: 300, iron: 20 },
+    effect: '每月炼丹 {0} 炉',
+    unbuilt: '未建造',
+    values: [{ perLevel: 1 }],
+  },
   药圃: { desc: '每旬产出药材', base: { silver: 150 }, effect: '药材 +{0}/旬', values: [{ perLevel: 3 }] },
-  农田: { desc: '每旬产出粮食，农耕加成', base: { silver: 120 }, effect: '粮食 +{0}/旬，农耕 +{1}%', values: [{ perLevel: 4 }, { perLevel: 15 }] },
-  坊市: { desc: '每旬产出银两，经营加成，可购买秘籍', base: { silver: 250 }, effect: '银两 +{0}/旬，经营 +{1}%', values: [{ perLevel: 'marketIncome' }, { perLevel: 15 }] },
-  演武堂: { desc: '提高本派应战表现', base: { silver: 230, iron: 8 }, effect: '大会与切磋伤害 +{0}%', values: [{ perLevel: 'sparringPerLevel' }] },
-  护山大阵: { desc: '门派战中庇护守山弟子', base: { silver: 320, iron: 15 }, effect: '守方气血与攻防 +{0}%', values: [{ perLevel: 'defensePerLevel' }] },
-  铁匠铺: { desc: '每月消耗精铁打造兵器', base: { silver: 220, iron: 30 }, effect: '每月打造 {0} 件', unbuilt: '未建造', values: [{ perLevel: 1 }] },
+  农田: {
+    desc: '每旬产出粮食，农耕加成',
+    base: { silver: 120 },
+    effect: '粮食 +{0}/旬，农耕 +{1}%',
+    values: [{ perLevel: 4 }, { perLevel: 15 }],
+  },
+  坊市: {
+    desc: '每旬产出银两，经营加成，可购买秘籍',
+    base: { silver: 250 },
+    effect: '银两 +{0}/旬，经营 +{1}%',
+    values: [{ perLevel: 'marketIncome' }, { perLevel: 15 }],
+  },
+  演武堂: {
+    desc: '提高本派应战表现',
+    base: { silver: 230, iron: 8 },
+    effect: '大会与切磋伤害 +{0}%',
+    values: [{ perLevel: 'sparringPerLevel' }],
+  },
+  护山大阵: {
+    desc: '门派战中庇护守山弟子',
+    base: { silver: 320, iron: 15 },
+    effect: '守方气血与攻防 +{0}%',
+    values: [{ perLevel: 'defensePerLevel' }],
+  },
+  铁匠铺: {
+    desc: '每月消耗精铁打造兵器',
+    base: { silver: 220, iron: 30 },
+    effect: '每月打造 {0} 件',
+    unbuilt: '未建造',
+    values: [{ perLevel: 1 }],
+  },
 };
 export const BALANCE = {
   maxBuildingLevel: 10,

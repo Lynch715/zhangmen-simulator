@@ -11,11 +11,22 @@ import { detachRelations, masterBreakthrough, monthlyRelations, rivalTraining } 
 import { chance, clamp, pick, randInt, weighted } from './rng';
 import { runTournament } from './tournament';
 import type { Disciple, GameState } from './types';
-import { alive, log, monthlyWorld, refreshAuction, refreshCandidates, refreshMarket, yearSummary, yearlyWorld } from './world';
+import {
+  alive,
+  log,
+  monthlyWorld,
+  refreshAuction,
+  refreshCandidates,
+  refreshMarket,
+  yearSummary,
+  yearlyWorld,
+} from './world';
 import { TRAIT_MAP } from '../data/traits';
 
 function logShortage(g: GameState, previousTurn: number, prefix: string, text: string) {
-  const ongoing = g.log.some(entry => entry.turn === previousTurn && entry.kind === '经营' && entry.text.startsWith(prefix));
+  const ongoing = g.log.some(
+    (entry) => entry.turn === previousTurn && entry.kind === '经营' && entry.text.startsWith(prefix),
+  );
   log(g, '经营', text, undefined, !ongoing);
 }
 
@@ -31,7 +42,7 @@ export function advanceTurn(g: GameState) {
   const teach: Record<string, { bonus: number; level: number; id: string }> = {};
   for (const d of ds) {
     if (d.task.kind !== '传功' || !d.task.skillId || d.expedition || d.injury >= 80) continue;
-    const s = d.skills.find(x => x.id === d.task.skillId);
+    const s = d.skills.find((x) => x.id === d.task.skillId);
     if (!s) continue;
     const bonus = 0.3 + s.level * 0.06 + d.attrs.wuxing / 200;
     if (!teach[s.id] || teach[s.id].bonus < bonus) teach[s.id] = { bonus, level: s.level, id: d.id };
@@ -40,10 +51,18 @@ export function advanceTurn(g: GameState) {
   for (const d of ds) {
     if (!d.alive || retreatTurn(g, d)) continue;
     // 历练中
-    if (d.expedition) { expeditionTurn(g, d); continue; }
+    if (d.expedition) {
+      expeditionTurn(g, d);
+      continue;
+    }
     let kind = d.task.kind;
-    if (d.injury >= 80 && kind !== '休养') { kind = '休养'; log(g, '人事', `${d.name}伤势过重，只能卧床休养。`); }
-    else if (d.stamina <= 5 && kind !== '休养') { kind = '休养'; log(g, '人事', `${d.name}体力透支，被迫休息。`); }
+    if (d.injury >= 80 && kind !== '休养') {
+      kind = '休养';
+      log(g, '人事', `${d.name}伤势过重，只能卧床休养。`);
+    } else if (d.stamina <= 5 && kind !== '休养') {
+      kind = '休养';
+      log(g, '人事', `${d.name}体力透支，被迫休息。`);
+    }
 
     const labor = 1 + traitMod(d, 'labor');
     switch (kind) {
@@ -53,37 +72,67 @@ export function advanceTurn(g: GameState) {
         d.cultivation += r;
         d.neili = Math.min(maxNeili(d), d.neili + Math.round(maxNeili(d) * 0.15));
         const ng = mainNeigong(d);
-        if (ng && ng.level < SKILL_MAP[ng.id].maxLevel) { ng.progress += learnRate(g, d, SKILL_MAP[ng.id]) * 0.3; levelUps(g, d); }
+        if (ng && ng.level < SKILL_MAP[ng.id].maxLevel) {
+          ng.progress += learnRate(g, d, SKILL_MAP[ng.id]) * 0.3;
+          levelUps(g, d);
+        }
         break;
       }
       case '研习': {
         const def = d.task.skillId ? SKILL_MAP[d.task.skillId] : undefined;
-        if (!def || !g.library.includes(def.id)) { d.cultivation += 3; break; }
-        let s = d.skills.find(x => x.id === def.id);
-        if (!s) { s = { id: def.id, level: 0, progress: 0 }; d.skills.push(s); }
-        if (s.level >= def.maxLevel) { d.task = { kind: '修炼' }; log(g, '研习', `${d.name}的《${def.name}》已练至顶层，改为修炼。`); break; }
+        if (!def || !g.library.includes(def.id)) {
+          d.cultivation += 3;
+          break;
+        }
+        let s = d.skills.find((x) => x.id === def.id);
+        if (!s) {
+          s = { id: def.id, level: 0, progress: 0 };
+          d.skills.push(s);
+        }
+        if (s.level >= def.maxLevel) {
+          d.task = { kind: '修炼' };
+          log(g, '研习', `${d.name}的《${def.name}》已练至顶层，改为修炼。`);
+          break;
+        }
         const t = teach[def.id];
         trained.add(d.id);
-        const master = ds.find(m => m.id === d.masterId && m.alive && !m.expedition && m.injury < 80);
-        const mentorBonus = master?.skills.some(skill => skill.id === def.id && skill.level > 0) ? 0.4 : 0;
+        const master = ds.find((m) => m.id === d.masterId && m.alive && !m.expedition && m.injury < 80);
+        const mentorBonus = master?.skills.some((skill) => skill.id === def.id && skill.level > 0) ? 0.4 : 0;
         const bonus = Math.max(mentorBonus, t && t.id !== d.id && t.level > s.level ? t.bonus : 0);
         s.progress += learnRate(g, d, def, bonus);
         d.cultivation += 4;
         levelUps(g, d);
         break;
       }
-      case '农耕': prod.grain += farmOutput(d, g.buildings['农田']); d.cultivation += 2; break;
-      case '经营': prod.silver += tradeOutput(d, g.buildings['坊市']); d.cultivation += 1; break;
-      case '采药': prod.herbs += (2 + d.attrs.fuyuan / 20 + d.attrs.wuxing / 25) * (1 + g.buildings['药圃'] * 0.1) * labor; d.cultivation += 2; break;
-      case '采矿': prod.iron += (2 + d.attrs.bili / 15) * labor; d.cultivation += 2; break;
+      case '农耕':
+        prod.grain += farmOutput(d, g.buildings['农田']);
+        d.cultivation += 2;
+        break;
+      case '经营':
+        prod.silver += tradeOutput(d, g.buildings['坊市']);
+        d.cultivation += 1;
+        break;
+      case '采药':
+        prod.herbs += (2 + d.attrs.fuyuan / 20 + d.attrs.wuxing / 25) * (1 + g.buildings['药圃'] * 0.1) * labor;
+        d.cultivation += 2;
+        break;
+      case '采矿':
+        prod.iron += (2 + d.attrs.bili / 15) * labor;
+        d.cultivation += 2;
+        break;
       case '休养': {
         d.injury = restInjury(d, d.injury);
         d.mood = clamp(d.mood + 4, 0, 100);
         d.neili = Math.min(maxNeili(d), d.neili + Math.round(maxNeili(d) * 0.25));
-        if (d.task.kind === '休养' && d.injury === 0 && d.stamina >= 95 && d.rank !== '掌门') { d.task = { kind: '修炼' }; }
+        if (d.task.kind === '休养' && d.injury === 0 && d.stamina >= 95 && d.rank !== '掌门') {
+          d.task = { kind: '修炼' };
+        }
         break;
       }
-      case '传功': d.cultivation += 5; d.mood = clamp(d.mood + 1, 0, 100); break;
+      case '传功':
+        d.cultivation += 5;
+        d.mood = clamp(d.mood + 1, 0, 100);
+        break;
       case '历练': {
         const rid = d.task.regionId ?? 'zhongyuan';
         d.expedition = { regionId: rid, remaining: 3 };
@@ -126,8 +175,7 @@ export function advanceTurn(g: GameState) {
     if (g.res.silver >= wage) {
       g.res.silver -= wage;
       log(g, '经营', `发放月钱 ${wage} 两，建筑维护 ${upkeep} 两。`);
-    }
-    else {
+    } else {
       unpaid = true;
       g.res.silver = 0;
       logShortage(g, g.turn - 3, '银两不足，无法发放月钱', `银两不足，无法发放月钱（需${wage}），弟子怨声载道。`);
@@ -137,10 +185,22 @@ export function advanceTurn(g: GameState) {
   }
 
   // —— 心情与忠诚
-  const ld = alive(g).find(x => x.rank === '掌门');
+  const ld = alive(g).find((x) => x.rank === '掌门');
   for (const d of alive(g)) {
-    d.mood = clamp(d.mood + (60 - d.mood) * 0.05 + traitMod(d, 'moodPerTurn') - (starving ? 6 : 0) - (d.stamina < 20 ? 2 : 0) - (d.injury > 50 ? 1 : 0), 0, 100);
-    if (d.rank === '掌门') { d.loyalty = 100; continue; }
+    d.mood = clamp(
+      d.mood +
+        (60 - d.mood) * 0.05 +
+        traitMod(d, 'moodPerTurn') -
+        (starving ? 6 : 0) -
+        (d.stamina < 20 ? 2 : 0) -
+        (d.injury > 50 ? 1 : 0),
+      0,
+      100,
+    );
+    if (d.rank === '掌门') {
+      d.loyalty = 100;
+      continue;
+    }
     // 忠诚向「目标值」缓慢靠拢：心情、身份、门风、掌门威望、性格共同决定
     let target = 40 + (d.mood - 50) * 0.6 + RANK_LOYALTY[d.rank] + traitMod(d, 'loyaltyPerTurn') * 25;
     for (const t of d.traits) {
@@ -148,17 +208,18 @@ export function advanceTurn(g: GameState) {
       if (a) target += (g.align * a) / 5;
     }
     if (ld) target += (ld.attrs.xinxing - 50) * 0.2 + ld.realm * 2;
-    target += Math.min(10, (g.turn - d.joinedTurn) / 36 * 2); // 入门越久越有归属感
+    target += Math.min(10, ((g.turn - d.joinedTurn) / 36) * 2); // 入门越久越有归属感
     let dl = (clamp(target, 0, 100) - d.loyalty) * 0.05;
     if (unpaid) dl -= 6 * (1 + traitMod(d, 'wageSensitive'));
     if (starving) dl -= 2;
     d.loyalty = clamp(d.loyalty + dl, 0, 100);
     if (d.loyalty < 15 && !d.expedition && chance(g, 0.12)) {
       log(g, '人事', `${d.name}对门派心灰意冷，留书出走！`, undefined, true);
-      d.alive = false; addHistory(g, d, '叛出师门');
+      d.alive = false;
+      addHistory(g, d, '叛出师门');
       detachRelations(g, d);
-      g.disciples = g.disciples.filter(x => x !== d);
-      g.tournamentEntrants = g.tournamentEntrants.filter(x => x !== d.id);
+      g.disciples = g.disciples.filter((x) => x !== d);
+      g.tournamentEntrants = g.tournamentEntrants.filter((x) => x !== d.id);
       g.stats.deserted++;
     }
   }
@@ -179,7 +240,11 @@ export function advanceTurn(g: GameState) {
   expireDecisions(g);
   if (g.turn % 36 === 0 && !g.gameOver) offerSectEvent(g, true);
   // —— 新月：招徒、坊市
-  if (g.turn % 3 === 0) { refreshCandidates(g); refreshMarket(g); refreshAuction(g); }
+  if (g.turn % 3 === 0) {
+    refreshCandidates(g);
+    refreshMarket(g);
+    refreshAuction(g);
+  }
 }
 
 export function tryBreakthrough(g: GameState, d: Disciple) {
@@ -187,8 +252,17 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
   const need = REALMS[d.realm].need;
   if (need === null || d.cultivation < need || d.injury > 50 || d.expedition) return;
   const ng = mainNeigong(d);
-  const p = clamp(REALMS[d.realm].base + (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002 + (ng ? SKILL_MAP[ng.id].grade * 0.03 : 0)
-    + g.buildings['练武场'] * 0.01 + traitMod(d, 'breakthrough') + d.btBoost + d.bottleneck * 0.03, 0.02, 0.98);
+  const p = clamp(
+    REALMS[d.realm].base +
+      (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002 +
+      (ng ? SKILL_MAP[ng.id].grade * 0.03 : 0) +
+      g.buildings['练武场'] * 0.01 +
+      traitMod(d, 'breakthrough') +
+      d.btBoost +
+      d.bottleneck * 0.03,
+    0.02,
+    0.98,
+  );
   d.btBoost = 0;
   if (chance(g, p)) {
     d.cultivation -= need;
@@ -199,7 +273,13 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
     d.fame += d.realm * d.realm * 10;
     g.fame += d.realm * d.realm * 8;
     g.stats.breakthroughs++;
-    log(g, '突破', `${d.name}冲破瓶颈，晋入【${REALMS[d.realm].name}】之境！（成功率${Math.round(p * 100)}%）`, undefined, d.realm >= 2);
+    log(
+      g,
+      '突破',
+      `${d.name}冲破瓶颈，晋入【${REALMS[d.realm].name}】之境！（成功率${Math.round(p * 100)}%）`,
+      undefined,
+      d.realm >= 2,
+    );
     masterBreakthrough(g, d);
     addHistory(g, d, `突破至${REALMS[d.realm].name}`);
   } else {
@@ -209,12 +289,19 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
     d.cultivation = Math.round(d.cultivation - need * 0.1);
     let extra = '';
     if (d.attrs.xinxing < 35 && chance(g, 0.2)) {
-      const k = pick(g, ATTR_KEYS); const v = randInt(g, 1, 3);
+      const k = pick(g, ATTR_KEYS);
+      const v = randInt(g, 1, 3);
       d.attrs[k] = Math.max(1, d.attrs[k] - v);
       extra = `，走火入魔，${ATTR_NAMES[k]} -${v}`;
       addHistory(g, d, `走火入魔`);
     }
-    log(g, '突破', `${d.name}冲击${REALMS[d.realm + 1].name}失败，气血翻涌，伤势 +${inj}${extra}（成功率${Math.round(p * 100)}%）`, undefined, !!extra);
+    log(
+      g,
+      '突破',
+      `${d.name}冲击${REALMS[d.realm + 1].name}失败，气血翻涌，伤势 +${inj}${extra}（成功率${Math.round(p * 100)}%）`,
+      undefined,
+      !!extra,
+    );
   }
 }
 
@@ -223,9 +310,16 @@ function alchemy(g: GameState) {
   const made: string[] = [];
   let spent = 0;
   for (let i = 0; i < lv; i++) {
-    const pool = ITEMS.filter(it => (!g.alchemyRecipe || it.id === g.alchemyRecipe) && it.kind === '丹药' && it.craft?.herbs && it.grade <= lv && g.res.herbs >= it.craft.herbs);
+    const pool = ITEMS.filter(
+      (it) =>
+        (!g.alchemyRecipe || it.id === g.alchemyRecipe) &&
+        it.kind === '丹药' &&
+        it.craft?.herbs &&
+        it.grade <= lv &&
+        g.res.herbs >= it.craft.herbs,
+    );
     if (!pool.length) break;
-    const it = g.alchemyRecipe ? pool[0] : weighted(g, pool, x => 6 - x.grade);
+    const it = g.alchemyRecipe ? pool[0] : weighted(g, pool, (x) => 6 - x.grade);
     const cost = it.craft!.herbs!;
     g.res.herbs -= cost;
     spent += cost;
@@ -238,7 +332,9 @@ function forge(g: GameState) {
   const lv = g.buildings['铁匠铺'];
   const made: string[] = [];
   for (let i = 0; i < lv; i++) {
-    const pool = ITEMS.filter(it => it.kind === '兵器' && it.craft?.iron && it.grade <= Math.ceil(lv / 2) && g.res.iron >= it.craft.iron);
+    const pool = ITEMS.filter(
+      (it) => it.kind === '兵器' && it.craft?.iron && it.grade <= Math.ceil(lv / 2) && g.res.iron >= it.craft.iron,
+    );
     if (!pool.length) break;
     const it = pick(g, pool);
     g.res.iron -= it.craft!.iron!;
@@ -274,12 +370,32 @@ export function applyItem(g: GameState, d: Disciple, itemId: string): string {
   }
   const u = it.use!;
   const parts: string[] = [];
-  if (u.heal) { d.injury = Math.max(0, d.injury - u.heal); parts.push(`伤势-${u.heal}`); }
-  if (u.mood) { d.mood = Math.min(100, d.mood + u.mood); parts.push(`心情+${u.mood}`); }
-  if (u.cultivation) { d.cultivation += u.cultivation; parts.push(`修为+${u.cultivation}`); }
-  if (u.neili) { d.neili = maxNeili(d); parts.push('内力回满'); }
-  if (u.breakthrough) { d.btBoost += u.breakthrough; parts.push(`突破率+${u.breakthrough * 100}%`); }
-  if (u.attr) { const k = pick(g, ATTR_KEYS); const v = randInt(g, 3, 6); d.attrs[k] = Math.min(100, d.attrs[k] + v); parts.push(`${ATTR_NAMES[k]}+${v}`); }
+  if (u.heal) {
+    d.injury = Math.max(0, d.injury - u.heal);
+    parts.push(`伤势-${u.heal}`);
+  }
+  if (u.mood) {
+    d.mood = Math.min(100, d.mood + u.mood);
+    parts.push(`心情+${u.mood}`);
+  }
+  if (u.cultivation) {
+    d.cultivation += u.cultivation;
+    parts.push(`修为+${u.cultivation}`);
+  }
+  if (u.neili) {
+    d.neili = maxNeili(d);
+    parts.push('内力回满');
+  }
+  if (u.breakthrough) {
+    d.btBoost += u.breakthrough;
+    parts.push(`突破率+${u.breakthrough * 100}%`);
+  }
+  if (u.attr) {
+    const k = pick(g, ATTR_KEYS);
+    const v = randInt(g, 3, 6);
+    d.attrs[k] = Math.min(100, d.attrs[k] + v);
+    parts.push(`${ATTR_NAMES[k]}+${v}`);
+  }
   for (const k of ATTR_KEYS) {
     const amount = u.attrs?.[k];
     if (!amount) continue;
@@ -287,7 +403,10 @@ export function applyItem(g: GameState, d: Disciple, itemId: string): string {
     parts.push(`${ATTR_NAMES[k]}+${next - d.attrs[k]}`);
     d.attrs[k] = next;
   }
-  if (u.lifespan) { d.lifespan += u.lifespan; parts.push(`寿元+${u.lifespan}年`); }
+  if (u.lifespan) {
+    d.lifespan += u.lifespan;
+    parts.push(`寿元+${u.lifespan}年`);
+  }
   g.items[itemId]--;
   const t = `${d.name}服下${it.name}：${parts.join('，')}`;
   log(g, '人事', t);

@@ -28,9 +28,9 @@ export function log(g: GameState, kind: LogEntry['kind'], text: string, detail?:
 
 export const capacity = (g: GameState) => 6 + g.buildings['正殿'] * 4;
 export const libraryCap = (g: GameState) => 8 + g.buildings['藏经阁'] * 5;
-export const alive = (g: GameState) => g.disciples.filter(d => d.alive);
-export const sectTitle = (fame: number) => [...SECT_TITLES].reverse().find(t => fame >= t.fame)!.name;
-export const leader = (g: GameState) => g.disciples.find(d => d.rank === '掌门');
+export const alive = (g: GameState) => g.disciples.filter((d) => d.alive);
+export const sectTitle = (fame: number) => [...SECT_TITLES].reverse().find((t) => fame >= t.fame)!.name;
+export const leader = (g: GameState) => g.disciples.find((d) => d.rank === '掌门');
 
 // ===== 招徒 =====
 export function refreshCandidates(g: GameState) {
@@ -44,7 +44,12 @@ export function refreshCandidates(g: GameState) {
 
 export function makeCandidate(g: GameState, quality: number, free = false): Candidate {
   const d = genDisciple(g, { quality, age: [10, 22] });
-  if (chance(g, 0.3)) d.skills.push({ id: pick(g, ['tuna', 'changquan', 'tantui', 'jichujian', 'feihuang']), level: randInt(g, 1, 2), progress: 0 });
+  if (chance(g, 0.3))
+    d.skills.push({
+      id: pick(g, ['tuna', 'changquan', 'tantui', 'jichujian', 'feihuang']),
+      level: randInt(g, 1, 2),
+      progress: 0,
+    });
   const zm = leader(g);
   const width = Math.round(clamp(32 - (zm?.attrs.wuxing ?? 40) / 3.5, 4, 30));
   const view = {} as Candidate['view'];
@@ -61,45 +66,55 @@ export function refreshMarket(g: GameState) {
   const lv = g.buildings['坊市'];
   g.market = { skills: [], items: [] };
   if (lv <= 0) return;
-  const pool = SKILLS.filter(s => s.grade <= Math.min(5, lv + 1) && !g.library.includes(s.id) && s.grade < 5);
+  const pool = SKILLS.filter((s) => s.grade <= Math.min(5, lv + 1) && !g.library.includes(s.id) && s.grade < 5);
   for (let i = 0; i < Math.min(pool.length, 1 + Math.floor(lv / 2)); i++) {
-    const s = weighted(g, pool.filter(x => !g.market.skills.includes(x.id)), x => 6 - x.grade);
+    const s = weighted(
+      g,
+      pool.filter((x) => !g.market.skills.includes(x.id)),
+      (x) => 6 - x.grade,
+    );
     if (s) g.market.skills.push(s.id);
   }
-  const ipool = ITEMS.filter(i => i.grade <= lv + 1 && i.grade < 5);
+  const ipool = ITEMS.filter((i) => i.grade <= lv + 1 && i.grade < 5);
   for (let i = 0; i < 2 + lv; i++) g.market.items.push(pick(g, ipool).id);
 }
 
 export function auctionOpen(g: GameState) {
-  return g.buildings['坊市'] > 0 && Math.floor(g.turn % 36 / 3) === BALANCE.auctionMonth;
+  return g.buildings['坊市'] > 0 && Math.floor((g.turn % 36) / 3) === BALANCE.auctionMonth;
 }
 
 export function refreshAuction(g: GameState) {
   const year = Math.floor(g.turn / 36) + 1;
   if (!auctionOpen(g) || g.auction.year === year) return;
-  const rare = ITEMS.filter(i => i.grade === 5);
+  const rare = ITEMS.filter((i) => i.grade === 5);
   const first = rare.length ? pick(g, rare) : undefined;
-  const rest = rare.filter(i => i !== first);
+  const rest = rare.filter((i) => i !== first);
   g.auction = { year, items: first ? [first.id] : [] };
   if (rest.length) g.auction.items.push(pick(g, rest).id);
   log(g, '经营', `${MONTHS[BALANCE.auctionMonth]}拍卖会开场，珍宝限量出让。`, undefined, true);
 }
 
-export const grainPrice = (g: GameState) => g.turn < g.grainScarcityUntil ? 4 : 2;
+export const grainPrice = (g: GameState) => (g.turn < g.grainScarcityUntil ? 4 : 2);
 
 export function marketPrice(g: GameState, price: number) {
   return Math.round(price * (1 - Math.min(0.3, Math.max(0, g.fame) / 100000)));
 }
 
 // ===== 江湖门派 =====
-export function genRival(g: GameState, def: typeof SECTS[number]): RivalSect {
+export function genRival(g: GameState, def: (typeof SECTS)[number]): RivalSect {
   const top = clamp(Math.floor(def.power / 19), 1, 5);
   const members: Disciple[] = [];
   const n = 5 + Math.floor(def.power / 20);
   for (let i = 0; i < n; i++) {
     const realm = clamp(top - Math.floor(i / 2) - (i ? 1 : 0), 0, 6);
-    const sk = def.skills.filter(id => (SKILL_MAP[id].req?.realm ?? 0) <= realm && SKILL_MAP[id].grade <= realm + 2);
-    const d = genDisciple(g, { quality: 45 + def.power / 6, realm, sectId: def.id, age: [18 + realm * 6, 28 + realm * 9], skills: sk.length ? sk : ['tuna', 'changquan'] });
+    const sk = def.skills.filter((id) => (SKILL_MAP[id].req?.realm ?? 0) <= realm && SKILL_MAP[id].grade <= realm + 2);
+    const d = genDisciple(g, {
+      quality: 45 + def.power / 6,
+      realm,
+      sectId: def.id,
+      age: [18 + realm * 6, 28 + realm * 9],
+      skills: sk.length ? sk : ['tuna', 'changquan'],
+    });
     d.rank = i === 0 ? '掌门' : i < 3 ? '长老' : '内门';
     members.push(d);
   }
@@ -107,7 +122,12 @@ export function genRival(g: GameState, def: typeof SECTS[number]): RivalSect {
 }
 
 export function sectPower(members: Disciple[]) {
-  return members.filter(m => m.alive).map(powerScore).sort((a, b) => b - a).slice(0, 5).reduce((s, v) => s + v, 0);
+  return members
+    .filter((m) => m.alive)
+    .map(powerScore)
+    .sort((a, b) => b - a)
+    .slice(0, 5)
+    .reduce((s, v) => s + v, 0);
 }
 
 export function monthlyWorld(g: GameState) {
@@ -115,10 +135,14 @@ export function monthlyWorld(g: GameState) {
     // 成员成长
     for (const m of r.members) {
       if (!m.alive) continue;
-      m.neili = maxNeili(m); m.injury = Math.max(0, m.injury - 30);
-      m.cultivation += (10 + m.realm * 4) * 3 * (0.5 + r.power / 150) * (0.6 + rand(g) * 0.6) * (1 + m.attrs.wuxing / 200);
+      m.neili = maxNeili(m);
+      m.injury = Math.max(0, m.injury - 30);
+      m.cultivation +=
+        (10 + m.realm * 4) * 3 * (0.5 + r.power / 150) * (0.6 + rand(g) * 0.6) * (1 + m.attrs.wuxing / 200);
       if (m.realm < 6 && m.cultivation >= (REALMS[m.realm].need ?? Infinity) && chance(g, REALMS[m.realm].base * 0.6)) {
-        m.cultivation -= REALMS[m.realm].need ?? 0; m.realm++; m.lifespan += REALMS[m.realm].life;
+        m.cultivation -= REALMS[m.realm].need ?? 0;
+        m.realm++;
+        m.lifespan += REALMS[m.realm].life;
         if (m.realm >= 4) log(g, '江湖', `${r.name}${m.name}突破至【${REALMS[m.realm].name}】境界！`);
       }
       if (chance(g, 0.08)) {
@@ -139,14 +163,24 @@ export function monthlyWorld(g: GameState) {
 function worldEvent(g: GameState) {
   const roll = rand(g);
   const r = pick(g, g.rivals);
-  if (roll >= 0.8) { considerRaid(g, r); return; }
+  if (roll >= 0.8) {
+    considerRaid(g, r);
+    return;
+  }
   if (roll < 0.35) {
-    const o = pick(g, g.rivals.filter(x => x !== r));
+    const o = pick(
+      g,
+      g.rivals.filter((x) => x !== r),
+    );
     if (r.align !== o.align || chance(g, 0.3)) {
-      const pr = sectPower(r.members), po = sectPower(o.members);
+      const pr = sectPower(r.members),
+        po = sectPower(o.members);
       const win = rand(g) < pr / (pr + po);
       const [w, l] = win ? [r, o] : [o, r];
-      w.fame += 200; l.fame = Math.max(0, l.fame - 150); l.power = Math.max(10, l.power - 2); w.power += 1;
+      w.fame += 200;
+      l.fame = Math.max(0, l.fame - 150);
+      l.power = Math.max(10, l.power - 2);
+      w.power += 1;
       log(g, '江湖', `${r.name}与${o.name}爆发冲突，${w.name}占得上风，${l.name}声望受挫。`);
     }
   } else if (roll < 0.55) {
@@ -162,10 +196,19 @@ function worldEvent(g: GameState) {
     }
   } else if (roll < 0.7) {
     const region = REGION_MAP[pick(g, Object.keys(REGION_MAP))];
-    log(g, '江湖', `江湖传闻：${region.name}一带近来${pick(g, ['出现神秘高手', '魔教活动频繁', '有宝物出世', '盗匪猖獗', '瘟疫横行，药价飞涨'])}。`);
+    log(
+      g,
+      '江湖',
+      `江湖传闻：${region.name}一带近来${pick(g, ['出现神秘高手', '魔教活动频繁', '有宝物出世', '盗匪猖獗', '瘟疫横行，药价飞涨'])}。`,
+    );
   } else if (roll < 0.8) {
-    const top = r.members.filter(m => m.alive).sort((a, b) => b.realm - a.realm)[0];
-    if (top) log(g, '江湖', `${r.name}${top.rank}${top.name}（${REALMS[top.realm].name}）${pick(g, ['闭关出关，功力大进', '于江湖上连败数名好手', '收得一名天资卓绝的弟子'])}。`);
+    const top = r.members.filter((m) => m.alive).sort((a, b) => b.realm - a.realm)[0];
+    if (top)
+      log(
+        g,
+        '江湖',
+        `${r.name}${top.rank}${top.name}（${REALMS[top.realm].name}）${pick(g, ['闭关出关，功力大进', '于江湖上连败数名好手', '收得一名天资卓绝的弟子'])}。`,
+      );
     if (top) top.fame += 50;
   }
 }
@@ -181,13 +224,21 @@ export function yearlyWorld(g: GameState) {
         log(g, '江湖', `${r.name}${m.rank}${m.name}寿终正寝，享年${m.age}岁。`);
       }
     }
-    r.members = r.members.filter(m => m.alive);
+    r.members = r.members.filter((m) => m.alive);
     // 补充新人
     while (r.members.length < 5 + Math.floor(r.power / 20)) {
-      const sk = r.skills.filter(id => SKILL_MAP[id].grade <= 2 && !(SKILL_MAP[id].req?.realm));
-      r.members.push(genDisciple(g, { quality: 45 + r.power / 6, realm: 0, sectId: r.id, skills: sk.length ? sk : ['tuna'], age: [14, 20] }));
+      const sk = r.skills.filter((id) => SKILL_MAP[id].grade <= 2 && !SKILL_MAP[id].req?.realm);
+      r.members.push(
+        genDisciple(g, {
+          quality: 45 + r.power / 6,
+          realm: 0,
+          sectId: r.id,
+          skills: sk.length ? sk : ['tuna'],
+          age: [14, 20],
+        }),
+      );
     }
-    if (!r.members.some(m => m.rank === '掌门')) {
+    if (!r.members.some((m) => m.rank === '掌门')) {
       const heir = [...r.members].sort((a, b) => b.realm - a.realm)[0];
       heir.rank = '掌门';
       log(g, '江湖', `${heir.name}接任${r.name}掌门。`);
@@ -199,12 +250,27 @@ export function yearlyWorld(g: GameState) {
 export function heroRanking(g: GameState, n = 20) {
   const all: { d: Disciple; sect: string; power: number; player: boolean }[] = [];
   for (const d of alive(g)) all.push({ d, sect: g.sectName, power: powerScore(d), player: true });
-  for (const r of g.rivals) for (const d of r.members) if (d.alive) all.push({ d, sect: r.name, power: powerScore(d), player: false });
+  for (const r of g.rivals)
+    for (const d of r.members) if (d.alive) all.push({ d, sect: r.name, power: powerScore(d), player: false });
   return all.sort((a, b) => b.power - a.power).slice(0, n);
 }
 export function sectRanking(g: GameState) {
-  const list = g.rivals.map(r => ({ name: r.name, align: r.align, power: Math.round(sectPower(r.members) * (g.turn < (r.warPenaltyUntil ?? 0) ? 0.92 : 1)), fame: r.fame, members: r.members.length, player: false }));
-  list.push({ name: g.sectName, align: playerAlign(g), power: Math.round(sectPower(alive(g)) * (g.turn < g.warPenaltyUntil ? 0.92 : 1)), fame: g.fame, members: alive(g).length, player: true });
+  const list = g.rivals.map((r) => ({
+    name: r.name,
+    align: r.align,
+    power: Math.round(sectPower(r.members) * (g.turn < (r.warPenaltyUntil ?? 0) ? 0.92 : 1)),
+    fame: r.fame,
+    members: r.members.length,
+    player: false,
+  }));
+  list.push({
+    name: g.sectName,
+    align: playerAlign(g),
+    power: Math.round(sectPower(alive(g)) * (g.turn < g.warPenaltyUntil ? 0.92 : 1)),
+    fame: g.fame,
+    members: alive(g).length,
+    player: true,
+  });
   return list.sort((a, b) => b.power - a.power);
 }
 
@@ -216,13 +282,28 @@ export function gradeLabel(id: string) {
 export function yearSummary(g: GameState) {
   const hr = heroRanking(g, 10);
   const sr = sectRanking(g);
-  const mine = sr.findIndex(s => s.player) + 1;
+  const mine = sr.findIndex((s) => s.player) + 1;
   const members = alive(g);
   g.history.push({
-    year: Math.floor(g.turn / 36) + 1, silver: g.res.silver, grain: g.res.grain, fame: g.fame,
-    members: members.length, realms: REALMS.map((_, i) => members.filter(d => d.realm === i).length), rank: mine, sects: sr.length,
+    year: Math.floor(g.turn / 36) + 1,
+    silver: g.res.silver,
+    grain: g.res.grain,
+    fame: g.fame,
+    members: members.length,
+    realms: REALMS.map((_, i) => members.filter((d) => d.realm === i).length),
+    rank: mine,
+    sects: sr.length,
   });
-  log(g, '系统', `—— ${yearLabel(g.turn)}终 —— 本派实力排名第 ${mine}，声望 ${g.fame}（${sectTitle(g.fame)}）`,
-    ['【门派排行】', ...sr.map((s, i) => `${i + 1}. ${s.name}（${s.align}）实力${s.power} 声望${s.fame}`),
-     '【高手榜前十】', ...hr.map((h, i) => `${i + 1}. ${h.d.name}（${h.sect}·${REALMS[h.d.realm].name}）战力${h.power}`)], true);
+  log(
+    g,
+    '系统',
+    `—— ${yearLabel(g.turn)}终 —— 本派实力排名第 ${mine}，声望 ${g.fame}（${sectTitle(g.fame)}）`,
+    [
+      '【门派排行】',
+      ...sr.map((s, i) => `${i + 1}. ${s.name}（${s.align}）实力${s.power} 声望${s.fame}`),
+      '【高手榜前十】',
+      ...hr.map((h, i) => `${i + 1}. ${h.d.name}（${h.sect}·${REALMS[h.d.realm].name}）战力${h.power}`),
+    ],
+    true,
+  );
 }

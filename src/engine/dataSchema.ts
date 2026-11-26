@@ -12,42 +12,60 @@ function record(value: unknown, path: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-const object = (fields: Fields): Check => (value, path) => {
-  const row = record(value, path);
-  for (const key of Object.keys(row)) {
-    if (!Object.hasOwn(fields, key)) invalid(`${path}.${key}`, '未知字段');
-  }
-  for (const [key, check] of Object.entries(fields)) check(row[key], `${path}.${key}`);
-};
+const object =
+  (fields: Fields): Check =>
+  (value, path) => {
+    const row = record(value, path);
+    for (const key of Object.keys(row)) {
+      if (!Object.hasOwn(fields, key)) invalid(`${path}.${key}`, '未知字段');
+    }
+    for (const [key, check] of Object.entries(fields)) check(row[key], `${path}.${key}`);
+  };
 
-const map = (check: Check): Check => (value, path) => {
-  for (const [key, item] of Object.entries(record(value, path))) {
-    id(key, `${path}.${key}`);
-    check(item, `${path}.${key}`);
-  }
-};
+const map =
+  (check: Check): Check =>
+  (value, path) => {
+    for (const [key, item] of Object.entries(record(value, path))) {
+      id(key, `${path}.${key}`);
+      check(item, `${path}.${key}`);
+    }
+  };
 
-const optional = (check: Check): Check => (value, path) => {
-  if (value !== undefined) check(value, path);
-};
+const optional =
+  (check: Check): Check =>
+  (value, path) => {
+    if (value !== undefined) check(value, path);
+  };
 
-const list = (check: Check, min = 0, max = 5000): Check => (value, path) => {
-  if (!Array.isArray(value) || value.length < min || value.length > max) {
-    invalid(path, min === max ? `须为长度 ${min} 的数组` : `须为包含 ${min}–${max} 项的数组`);
-  }
-  value.forEach((entry, i) => check(entry, `${path}[${i}]`));
-};
+const list =
+  (check: Check, min = 0, max = 5000): Check =>
+  (value, path) => {
+    if (!Array.isArray(value) || value.length < min || value.length > max) {
+      invalid(path, min === max ? `须为长度 ${min} 的数组` : `须为包含 ${min}–${max} 项的数组`);
+    }
+    value.forEach((entry, i) => check(entry, `${path}[${i}]`));
+  };
 
-const number = (min: number, max: number, integer = false): Check => (value, path) => {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
-    invalid(path, `须为 ${min}–${max} 的${integer ? '整数' : '数值'}`);
-  }
-};
+const number =
+  (min: number, max: number, integer = false): Check =>
+  (value, path) => {
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < min ||
+      value > max ||
+      (integer && !Number.isInteger(value))
+    ) {
+      invalid(path, `须为 ${min}–${max} 的${integer ? '整数' : '数值'}`);
+    }
+  };
 
 const int = (min: number, max: number) => number(min, max, true);
-const oneOf = (values: string[]): Check => (value, path) => {
-  if (typeof value !== 'string' || !values.includes(value)) invalid(path, `须为 ${values.join('、')} 之一`);
-};
+const oneOf =
+  (values: string[]): Check =>
+  (value, path) => {
+    if (typeof value !== 'string' || !values.includes(value)) invalid(path, `须为 ${values.join('、')} 之一`);
+  };
 const str: Check = (value, path) => {
   if (typeof value !== 'string' || !value.trim()) invalid(path, '须为非空文字');
 };
@@ -63,7 +81,7 @@ const keys = ['gengu', 'wuxing', 'shenfa', 'bili', 'fuyuan', 'xinxing'];
 const ranks = ['掌门', '长老', '亲传', '内门', '外门'];
 const tasks = ['修炼', '研习', '农耕', '经营', '采药', '采矿', '历练', '休养', '传功'];
 const buildings = ['正殿', '练武场', '藏经阁', '丹房', '药圃', '农田', '坊市', '铁匠铺', '演武堂', '护山大阵'];
-const fromKeys = (names: string[], check: Check) => Object.fromEntries(names.map(k => [k, check]));
+const fromKeys = (names: string[], check: Check) => Object.fromEntries(names.map((k) => [k, check]));
 const forKeys = (names: string[], check: Check) => object(fromKeys(names, check));
 const grade = int(1, 5);
 const realm = int(0, 6);
@@ -75,95 +93,211 @@ const attrRequirements = forKeys(keys, optional(int(1, 100)));
 
 const effectFields = {
   ...fromKeys(['fame', 'silver', 'herbs', 'iron', 'grain', 'injury', 'cultivation', 'mood', 'learn'], optional(range)),
-  attr: optional(bool), recruit: optional(bool), align: optional(int(-100, 100)),
-  skillDrop: optional(int(-5, 5)), item: optional(list(id, 1)),
+  attr: optional(bool),
+  recruit: optional(bool),
+  align: optional(int(-100, 100)),
+  skillDrop: optional(int(-5, 5)),
+  item: optional(list(id, 1)),
 };
 const decision = {
-  title: str, text: str,
-  req: optional(object({ region: optional(id), attrs: optional(attrRequirements), realm: optional(realm), item: optional(id) })),
-  options: list(object({
-    label: str, text: str, next: optional(int(0, 4)),
-    out: object({
-      ...effectFields, manual: optional(id), deathRisk: optional(number(0, 1)),
-      grainPriceMonths: optional(int(1, 12)), sectInjury: optional(int(1, 100)),
+  title: str,
+  text: str,
+  req: optional(
+    object({ region: optional(id), attrs: optional(attrRequirements), realm: optional(realm), item: optional(id) }),
+  ),
+  options: list(
+    object({
+      label: str,
+      text: str,
+      next: optional(int(0, 4)),
+      out: object({
+        ...effectFields,
+        manual: optional(id),
+        deathRisk: optional(number(0, 1)),
+        grainPriceMonths: optional(int(1, 12)),
+        sectInjury: optional(int(1, 100)),
+      }),
     }),
-  }), 2, 3),
+    2,
+    3,
+  ),
 };
 const settings: Fields = {
-  maxBuildingLevel: int(1, 10), sparringPerLevel: int(0, 50), defensePerLevel: int(0, 50),
-  auctionMonth: int(0, 11), marketIncome: amount, tournamentTurn: int(0, 35),
+  maxBuildingLevel: int(1, 10),
+  sparringPerLevel: int(0, 50),
+  defensePerLevel: int(0, 50),
+  auctionMonth: int(0, 11),
+  marketIncome: amount,
+  tournamentTurn: int(0, 35),
 };
 
 const schema = object({
   core: object({
-    ATTR_NAMES: forKeys(keys, str), ATTR_KEYS: list(oneOf(keys), 6, 6),
+    ATTR_NAMES: forKeys(keys, str),
+    ATTR_KEYS: list(oneOf(keys), 6, 6),
     APTITUDES: list(object({ name: str, min: amount, color: str }), 1),
-    REALMS: list(object({
-      name: str, need: (v, path) => { if (v !== null) int(1, 1000000)(v, path); },
-      base: number(0, 1), mult: number(0.01, 100), hp: int(1, 100000), neili: amount, life: int(0, 1000),
-    }), 7, 7),
+    REALMS: list(
+      object({
+        name: str,
+        need: (v, path) => {
+          if (v !== null) int(1, 1000000)(v, path);
+        },
+        base: number(0, 1),
+        mult: number(0.01, 100),
+        hp: int(1, 100000),
+        neili: amount,
+        life: int(0, 1000),
+      }),
+      7,
+      7,
+    ),
     RANKS: forKeys(ranks, object({ gradeCap: grade, wage: amount, order: int(0, 4) })),
     RANK_LIMITS: forKeys(ranks, optional(int(1, 100))),
     RANK_LOYALTY: forKeys(ranks, int(-100, 100)),
     TASKS: forKeys(tasks, object({ desc: str, stamina: int(-100, 100) })),
-    BUILDINGS: forKeys(buildings, object({
-      desc: str, base: object({ silver: amount, iron: optional(amount) }),
-      effect: str, unbuilt: optional(str),
-      values: list(object({
-        base: optional(number(-100000, 100000)),
-        perLevel: (v, path) => typeof v === 'string' ? oneOf(Object.keys(settings))(v, path) : number(-100000, 100000)(v, path),
-      })),
-    })),
+    BUILDINGS: forKeys(
+      buildings,
+      object({
+        desc: str,
+        base: object({ silver: amount, iron: optional(amount) }),
+        effect: str,
+        unbuilt: optional(str),
+        values: list(
+          object({
+            base: optional(number(-100000, 100000)),
+            perLevel: (v, path) =>
+              typeof v === 'string' ? oneOf(Object.keys(settings))(v, path) : number(-100000, 100000)(v, path),
+          }),
+        ),
+      }),
+    ),
     BALANCE: object(settings),
     SECT_TITLES: list(object({ name: str, fame: amount }), 1),
-    XUN: list(str, 3, 3), MONTHS: list(str, 12, 12),
+    XUN: list(str, 3, 3),
+    MONTHS: list(str, 12, 12),
   }),
   skills: object({
-    SKILLS: list(object({
-      id, name: str, type: skillType, grade, align, scale: forKeys(keys, optional(number(0, 100))),
-      difficulty: number(0.01, 100), maxLevel: int(1, 50), power: amount,
-      cultivateBonus: optional(number(0, 5)), moves: list(str), ultimate: optional(str),
-      req: optional(object({ realm: optional(realm), attrs: optional(attrRequirements) })), desc: str,
-    }), 1),
-    GRADE_NAMES: list((v, p) => { if (typeof v !== 'string') invalid(p, '须为文字'); }, 6, 6),
+    SKILLS: list(
+      object({
+        id,
+        name: str,
+        type: skillType,
+        grade,
+        align,
+        scale: forKeys(keys, optional(number(0, 100))),
+        difficulty: number(0.01, 100),
+        maxLevel: int(1, 50),
+        power: amount,
+        cultivateBonus: optional(number(0, 5)),
+        moves: list(str),
+        ultimate: optional(str),
+        req: optional(object({ realm: optional(realm), attrs: optional(attrRequirements) })),
+        desc: str,
+      }),
+      1,
+    ),
+    GRADE_NAMES: list(
+      (v, p) => {
+        if (typeof v !== 'string') invalid(p, '须为文字');
+      },
+      6,
+      6,
+    ),
     GRADE_PRICE: list(amount, 6, 6),
   }),
   items: object({
-    ITEMS: list(object({
-      id, name: str, kind: oneOf(['丹药', '兵器']), grade, desc: str, price: amount,
-      weapon: optional(object({ type: skillType, atk: amount })),
-      craft: optional(object({ herbs: optional(int(1, 100000)), iron: optional(int(1, 100000)) })),
-      use: optional(object({
-        ...fromKeys(['heal', 'cultivation', 'neili', 'attr', 'mood', 'lifespan'], optional(amount)),
-        breakthrough: optional(number(0, 1)), attrs: optional(forKeys(keys, optional(int(1, 100)))),
-      })),
-    }), 1),
+    ITEMS: list(
+      object({
+        id,
+        name: str,
+        kind: oneOf(['丹药', '兵器']),
+        grade,
+        desc: str,
+        price: amount,
+        weapon: optional(object({ type: skillType, atk: amount })),
+        craft: optional(object({ herbs: optional(int(1, 100000)), iron: optional(int(1, 100000)) })),
+        use: optional(
+          object({
+            ...fromKeys(['heal', 'cultivation', 'neili', 'attr', 'mood', 'lifespan'], optional(amount)),
+            breakthrough: optional(number(0, 1)),
+            attrs: optional(forKeys(keys, optional(int(1, 100)))),
+          }),
+        ),
+      }),
+      1,
+    ),
   }),
   names: object({
-    SURNAMES: list(str, 1), MALE_CHARS: list(str, 1), FEMALE_CHARS: list(str, 1),
+    SURNAMES: list(str, 1),
+    MALE_CHARS: list(str, 1),
+    FEMALE_CHARS: list(str, 1),
     ENEMIES: list(object({ name: id, minDanger: grade, mult: number(0.01, 100), skills: list(id, 1) }), 1),
   }),
   world: object({
-    REGIONS: list(object({
-      id, name: str, danger: grade, desc: str, specialty: oneOf(['silver', 'herbs', 'iron', 'fame', 'skill']),
-      bias: map(number(0.01, 100)),
-    }), 1),
-    EVENTS: list(object({
-      id, name: str, weight: number(0.001, 100000), minDanger: optional(grade),
-      lucky: optional(bool), combat: optional(bool), text: str, win: optional(str), lose: optional(str),
-      out: object(effectFields), loseOut: optional(object(effectFields)),
-    }), 1),
-    SECTS: list(object({ id, name: str, align, region: id, power: int(10, 120), fame: amount, skills: list(id, 1), desc: str }), 2),
+    REGIONS: list(
+      object({
+        id,
+        name: str,
+        danger: grade,
+        desc: str,
+        specialty: oneOf(['silver', 'herbs', 'iron', 'fame', 'skill']),
+        bias: map(number(0.01, 100)),
+      }),
+      1,
+    ),
+    EVENTS: list(
+      object({
+        id,
+        name: str,
+        weight: number(0.001, 100000),
+        minDanger: optional(grade),
+        lucky: optional(bool),
+        combat: optional(bool),
+        text: str,
+        win: optional(str),
+        lose: optional(str),
+        out: object(effectFields),
+        loseOut: optional(object(effectFields)),
+      }),
+      1,
+    ),
+    SECTS: list(
+      object({ id, name: str, align, region: id, power: int(10, 120), fame: amount, skills: list(id, 1), desc: str }),
+      2,
+    ),
   }),
   traits: object({
-    TRAITS: list(object({
-      name: id, desc: str, align: optional(number(-2, 2)), exclusive: optional(list(id)),
-      mod: forKeys(['cultivate', 'learn', 'labor', 'trade', 'combat', 'moodPerTurn', 'loyaltyPerTurn',
-        'wageSensitive', 'luckEvent', 'breakthrough', 'heal'], optional(number(-1, 100))),
-    }), 2),
+    TRAITS: list(
+      object({
+        name: id,
+        desc: str,
+        align: optional(number(-2, 2)),
+        exclusive: optional(list(id)),
+        mod: forKeys(
+          [
+            'cultivate',
+            'learn',
+            'labor',
+            'trade',
+            'combat',
+            'moodPerTurn',
+            'loyaltyPerTurn',
+            'wageSensitive',
+            'luckEvent',
+            'breakthrough',
+            'heal',
+          ],
+          optional(number(-1, 100)),
+        ),
+      }),
+      2,
+    ),
   }),
   quests: object({
-    QUESTS: list(object({ id, weight: number(0.001, 100000), expires: int(1, 36), steps: list(object(decision), 3, 5) }), 1),
+    QUESTS: list(
+      object({ id, weight: number(0.001, 100000), expires: int(1, 36), steps: list(object(decision), 3, 5) }),
+      1,
+    ),
     SECT_EVENTS: list(object({ id, weight: number(0.001, 100000), annual: optional(bool), ...decision }), 1),
   }),
 });
@@ -186,9 +320,10 @@ export function validateGameData(input: unknown): asserts input is GameData {
   schema(input, 'data');
   const data = input as GameData;
   const { core, world } = data;
-  unique(core.ATTR_KEYS, x => x, 'core.ATTR_KEYS');
+  unique(core.ATTR_KEYS, (x) => x, 'core.ATTR_KEYS');
   core.REALMS.forEach((r, i) => {
-    if ((r.need === null) !== (i === core.REALMS.length - 1)) invalid(`core.REALMS[${i}].need`, '仅最高境界的修为门槛应为 null');
+    if ((r.need === null) !== (i === core.REALMS.length - 1))
+      invalid(`core.REALMS[${i}].need`, '仅最高境界的修为门槛应为 null');
   });
   for (const [name, b] of Object.entries(core.BUILDINGS)) {
     for (const [, token] of b.effect.matchAll(/\{(\d+)\}/g)) {
@@ -196,38 +331,45 @@ export function validateGameData(input: unknown): asserts input is GameData {
     }
   }
   if (core.APTITUDES[0].min !== 0 || core.SECT_TITLES[0].fame !== 0) invalid('core', '资质、门派称号须从 0 起排');
-  if (core.APTITUDES.some((r, i, a) => i > 0 && r.min <= a[i - 1].min)
-      || core.SECT_TITLES.some((r, i, a) => i > 0 && r.fame <= a[i - 1].fame)) invalid('core', '资质与门派称号阈值须严格递增');
+  if (
+    core.APTITUDES.some((r, i, a) => i > 0 && r.min <= a[i - 1].min) ||
+    core.SECT_TITLES.some((r, i, a) => i > 0 && r.fame <= a[i - 1].fame)
+  )
+    invalid('core', '资质与门派称号阈值须严格递增');
 
-  const knownSkill = unique(data.skills.SKILLS, x => x.id, 'skills.SKILLS');
-  const knownItem = unique(data.items.ITEMS, x => x.id, 'items.ITEMS');
-  const knownRegion = unique(world.REGIONS, x => x.id, 'world.REGIONS');
-  const knownEvent = unique(world.EVENTS, x => x.id, 'world.EVENTS');
-  const knownTrait = unique(data.traits.TRAITS, x => x.name, 'traits.TRAITS');
-  unique(world.SECTS, x => x.id, 'world.SECTS');
-  unique(data.names.ENEMIES, x => x.name, 'names.ENEMIES');
-  unique([...data.quests.QUESTS, ...data.quests.SECT_EVENTS], x => x.id, 'quests');
+  const knownSkill = unique(data.skills.SKILLS, (x) => x.id, 'skills.SKILLS');
+  const knownItem = unique(data.items.ITEMS, (x) => x.id, 'items.ITEMS');
+  const knownRegion = unique(world.REGIONS, (x) => x.id, 'world.REGIONS');
+  const knownEvent = unique(world.EVENTS, (x) => x.id, 'world.EVENTS');
+  const knownTrait = unique(data.traits.TRAITS, (x) => x.name, 'traits.TRAITS');
+  unique(world.SECTS, (x) => x.id, 'world.SECTS');
+  unique(data.names.ENEMIES, (x) => x.name, 'names.ENEMIES');
+  unique([...data.quests.QUESTS, ...data.quests.SECT_EVENTS], (x) => x.id, 'quests');
   reference(knownRegion, 'zhongyuan', 'world.REGIONS');
-  if (!data.names.ENEMIES.some(e => e.minDanger === 1)) invalid('names.ENEMIES', '须有危险度 1 的敌人');
-  if (!world.EVENTS.some(e => (e.minDanger ?? 1) === 1)) invalid('world.EVENTS', '须有危险度 1 可触发的事件');
-  if (!data.items.ITEMS.some(i => i.grade <= 2)) invalid('items.ITEMS', '坊市须有二品以下商品');
+  if (!data.names.ENEMIES.some((e) => e.minDanger === 1)) invalid('names.ENEMIES', '须有危险度 1 的敌人');
+  if (!world.EVENTS.some((e) => (e.minDanger ?? 1) === 1)) invalid('world.EVENTS', '须有危险度 1 可触发的事件');
+  if (!data.items.ITEMS.some((i) => i.grade <= 2)) invalid('items.ITEMS', '坊市须有二品以下商品');
   for (const t of data.traits.TRAITS) {
     const path = `traits.TRAITS.${t.name}.exclusive`;
     for (const name of t.exclusive ?? []) reference(knownTrait, name, path);
-    if (!data.traits.TRAITS.some(o => o !== t && !t.exclusive?.includes(o.name))) invalid(path, '至少须与另一性格兼容');
+    if (!data.traits.TRAITS.some((o) => o !== t && !t.exclusive?.includes(o.name)))
+      invalid(path, '至少须与另一性格兼容');
   }
   for (const i of data.items.ITEMS) {
     if (i.kind === '丹药' ? !i.use : !i.weapon) invalid(`items.ITEMS.${i.id}`, '缺少丹药效果 use 或兵器参数 weapon');
   }
-  for (const r of world.REGIONS) for (const e of Object.keys(r.bias)) reference(knownEvent, e, `world.REGIONS.${r.id}.bias`);
+  for (const r of world.REGIONS)
+    for (const e of Object.keys(r.bias)) reference(knownEvent, e, `world.REGIONS.${r.id}.bias`);
   for (const s of world.SECTS) {
     reference(knownRegion, s.region, `world.SECTS.${s.id}.region`);
     for (const id of s.skills) reference(knownSkill, id, `world.SECTS.${s.id}.skills`);
   }
-  for (const e of data.names.ENEMIES) for (const id of e.skills) reference(knownSkill, id, `names.ENEMIES.${e.name}.skills`);
+  for (const e of data.names.ENEMIES)
+    for (const id of e.skills) reference(knownSkill, id, `names.ENEMIES.${e.name}.skills`);
   for (const e of world.EVENTS) {
     if (e.combat && (!e.win || !e.lose)) invalid(`world.EVENTS.${e.id}`, '战斗事件须提供胜负文案');
-    for (const id of [...(e.out.item ?? []), ...(e.loseOut?.item ?? [])]) reference(knownItem, id, `world.EVENTS.${e.id}.item`);
+    for (const id of [...(e.out.item ?? []), ...(e.loseOut?.item ?? [])])
+      reference(knownItem, id, `world.EVENTS.${e.id}.item`);
   }
 
   for (const q of data.quests.QUESTS) validateSteps(q.id, q.steps, false);
@@ -240,7 +382,8 @@ export function validateGameData(input: unknown): asserts input is GameData {
       if (step.req?.item) reference(knownItem, step.req.item, path + '.req.item');
       step.options.forEach((o, j) => {
         const optionPath = `${path}.options[${j}]`;
-        if (o.next !== undefined && (sectEvent || o.next <= i || o.next >= steps.length)) invalid(optionPath + '.next', '须指向后续现有步骤');
+        if (o.next !== undefined && (sectEvent || o.next <= i || o.next >= steps.length))
+          invalid(optionPath + '.next', '须指向后续现有步骤');
         if (o.out.manual) reference(knownSkill, o.out.manual, optionPath + '.out.manual');
         for (const item of o.out.item ?? []) reference(knownItem, item, optionPath + '.out.item');
       });

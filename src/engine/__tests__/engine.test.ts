@@ -24,7 +24,10 @@ it('同一种子和操作结算三年后产生完全一致的存档', () => {
 });
 
 describe('战斗', () => {
-  it.each([[0, 0.4, 0.6], [1, 0.85, 1.001]])('境界差 %i 时，500 场胜率符合区间', (gap, low, high) => {
+  it.each([
+    [0, 0.4, 0.6],
+    [1, 0.85, 1.001],
+  ])('境界差 %i 时，500 场胜率符合区间', (gap, low, high) => {
     const g = start();
     const a = g.disciples[0];
     const b = { ...a, name: '对手', realm: a.realm - gap };
@@ -39,7 +42,7 @@ describe('战斗', () => {
 
   it('大会重名选手只标记实际获胜的唯一 ID', () => {
     const g = start();
-    for (const d of [...g.disciples, ...g.rivals.flatMap(r => r.members)]) d.name = '重名';
+    for (const d of [...g.disciples, ...g.rivals.flatMap((r) => r.members)]) d.name = '重名';
     runTournament(g);
     const t = g.tournaments[0];
     const final = t.rounds.at(-1)![0];
@@ -51,12 +54,18 @@ describe('战斗', () => {
 });
 
 describe('突破', () => {
-  it.each([[1, true], [2, false]])('检验固定随机状态 %i 的结算', (seed, success) => {
+  it.each([
+    [1, true],
+    [2, false],
+  ])('检验固定随机状态 %i 的结算', (seed, success) => {
     const g = start();
     const d = g.disciples[0];
     d.attrs.wuxing = d.attrs.xinxing = 50;
     g.rngState = seed;
-    const realm = d.realm, life = d.lifespan, fame = d.fame, sectFame = g.fame;
+    const realm = d.realm,
+      life = d.lifespan,
+      fame = d.fame,
+      sectFame = g.fame;
     const need = REALMS[realm].need!;
     d.cultivation = need + 15;
     d.btBoost = 0.08;
@@ -87,7 +96,9 @@ it('从存档 JSON 迁移旧战报与日志，重名且无法还原的胜者留�
   const g = start();
   g.version = 1;
   const match = { a: '甲', b: '乙', aSect: '甲门', bSect: '乙门', winner: '乙', log: [] };
-  const tournaments = [{ year: 1, rounds: [[match, { ...match, a: '乙' }]], champion: '乙', championSect: '乙门', playerBest: '未参赛' }];
+  const tournaments = [
+    { year: 1, rounds: [[match, { ...match, a: '乙' }]], champion: '乙', championSect: '乙门', playerBest: '未参赛' },
+  ];
   const entries = Array.from({ length: 302 }, () => ({ kind: '系统', text: '存档纪事', turn: 0, detail: ['明细'] }));
   const data = { ...g, log: entries, tournaments };
   vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ auto: { data } }) });

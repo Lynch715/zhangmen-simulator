@@ -12,7 +12,11 @@ it('覆盖武学并追加物品，切换到普通存档时恢复默认表', () =
     version: 1,
     tables: {
       skills: { SKILLS: [{ id: 'tuna', name: '松风吐纳' }] },
-      items: { ITEMS: [{ id: 'songfengdan', name: '松风丹', kind: '丹药', grade: 1, desc: '心情 +3', price: 80, use: { mood: 3 } }] },
+      items: {
+        ITEMS: [
+          { id: 'songfengdan', name: '松风丹', kind: '丹药', grade: 1, desc: '心情 +3', price: 80, use: { mood: 3 } },
+        ],
+      },
     },
   });
   activateGameData(mod);
@@ -31,8 +35,9 @@ it('给出 mod 错误字段路径，校验失败时继续使用原数据', () =>
   const name = SKILL_MAP.tuna.name;
   const invalid = { version: 1, tables: { world: { REGIONS: [{ id: 'zhongyuan', danger: '低' }] } } };
   expect(() => validateMod(invalid)).toThrow(/data\.world\.REGIONS\[0\]\.danger/);
-  expect(() => validateMod({ version: 1, tables: { world: { SECTS: [{ id: 'wudang', skills: ['missing'] }] } } }))
-    .toThrow(/world\.SECTS\.wudang\.skills：找不到引用 missing/);
+  expect(() =>
+    validateMod({ version: 1, tables: { world: { SECTS: [{ id: 'wudang', skills: ['missing'] }] } } }),
+  ).toThrow(/world\.SECTS\.wudang\.skills：找不到引用 missing/);
   expect(SKILL_MAP.tuna.name).toBe(name);
 });
 

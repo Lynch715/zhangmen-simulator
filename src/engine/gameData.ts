@@ -9,12 +9,27 @@ import { validateGameData } from './dataSchema';
 
 export const DATA_TABLES = {
   core: {
-    ATTR_NAMES: core.ATTR_NAMES, ATTR_KEYS: core.ATTR_KEYS, APTITUDES: core.APTITUDES, REALMS: core.REALMS,
-    RANKS: core.RANKS, RANK_LIMITS: core.RANK_LIMITS, TASKS: core.TASKS, BUILDINGS: core.BUILDINGS,
-    BALANCE: core.BALANCE, RANK_LOYALTY: core.RANK_LOYALTY, SECT_TITLES: core.SECT_TITLES, XUN: core.XUN, MONTHS: core.MONTHS,
+    ATTR_NAMES: core.ATTR_NAMES,
+    ATTR_KEYS: core.ATTR_KEYS,
+    APTITUDES: core.APTITUDES,
+    REALMS: core.REALMS,
+    RANKS: core.RANKS,
+    RANK_LIMITS: core.RANK_LIMITS,
+    TASKS: core.TASKS,
+    BUILDINGS: core.BUILDINGS,
+    BALANCE: core.BALANCE,
+    RANK_LOYALTY: core.RANK_LOYALTY,
+    SECT_TITLES: core.SECT_TITLES,
+    XUN: core.XUN,
+    MONTHS: core.MONTHS,
   },
   items: { ITEMS: items.ITEMS },
-  names: { SURNAMES: names.SURNAMES, MALE_CHARS: names.MALE_CHARS, FEMALE_CHARS: names.FEMALE_CHARS, ENEMIES: names.ENEMIES },
+  names: {
+    SURNAMES: names.SURNAMES,
+    MALE_CHARS: names.MALE_CHARS,
+    FEMALE_CHARS: names.FEMALE_CHARS,
+    ENEMIES: names.ENEMIES,
+  },
   quests: { QUESTS: quests.QUESTS, SECT_EVENTS: quests.SECT_EVENTS },
   skills: { SKILLS: skills.SKILLS, GRADE_NAMES: skills.GRADE_NAMES, GRADE_PRICE: skills.GRADE_PRICE },
   traits: { TRAITS: traits.TRAITS },
@@ -40,16 +55,17 @@ function install(data: GameData) {
     const target: Values = DATA_TABLES[file];
     const source: Values = data[file];
     for (const key of Object.keys(target)) {
-      const current = target[key], next = source[key];
+      const current = target[key],
+        next = source[key];
       if (Array.isArray(current) && Array.isArray(next)) current.splice(0, current.length, ...next);
       else setRecord(current as Values, next as Values);
     }
   }
-  setRecord(items.ITEM_MAP, Object.fromEntries(items.ITEMS.map(x => [x.id, x])));
-  setRecord(skills.SKILL_MAP, Object.fromEntries(skills.SKILLS.map(x => [x.id, x])));
-  setRecord(traits.TRAIT_MAP, Object.fromEntries(traits.TRAITS.map(x => [x.name, x])));
-  setRecord(world.REGION_MAP, Object.fromEntries(world.REGIONS.map(x => [x.id, x])));
-  setRecord(world.EVENT_MAP, Object.fromEntries(world.EVENTS.map(x => [x.id, x])));
+  setRecord(items.ITEM_MAP, Object.fromEntries(items.ITEMS.map((x) => [x.id, x])));
+  setRecord(skills.SKILL_MAP, Object.fromEntries(skills.SKILLS.map((x) => [x.id, x])));
+  setRecord(traits.TRAIT_MAP, Object.fromEntries(traits.TRAITS.map((x) => [x.name, x])));
+  setRecord(world.REGION_MAP, Object.fromEntries(world.REGIONS.map((x) => [x.id, x])));
+  setRecord(world.EVENT_MAP, Object.fromEntries(world.EVENTS.map((x) => [x.id, x])));
 }
 
 export function installBaseData(input: unknown) {
@@ -66,7 +82,7 @@ function mergeTable(original: unknown, patch: unknown, path: string): unknown {
     const key = record(original[0]) && (own(original[0], 'id') ? 'id' : own(original[0], 'name') ? 'name' : undefined);
     if (!key || ['core.APTITUDES', 'core.REALMS', 'core.SECT_TITLES'].includes(path)) return patch;
     if (!Array.isArray(patch)) throw new Error(`${path} 应为数组`);
-    const entries = new Map(original.map(row => [row[key], row]));
+    const entries = new Map(original.map((row) => [row[key], row]));
     const seen = new Set<string>();
     patch.forEach((row, i) => {
       const label = `${path}[${i}].${key}`;

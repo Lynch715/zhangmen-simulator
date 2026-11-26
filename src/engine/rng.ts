@@ -10,7 +10,7 @@ export function rand(g: { rngState: number }): number {
 export const randInt = (g: GameState, min: number, max: number) => Math.floor(rand(g) * (max - min + 1)) + min;
 export const randRange = (g: GameState, r: [number, number]) => randInt(g, Math.min(r[0], r[1]), Math.max(r[0], r[1]));
 export const chance = (g: GameState, p: number) => rand(g) < p;
-export const pick = <T,>(g: GameState, arr: readonly T[]): T => arr[Math.floor(rand(g) * arr.length)];
+export const pick = <T>(g: GameState, arr: readonly T[]): T => arr[Math.floor(rand(g) * arr.length)];
 export function weighted<T>(g: GameState, items: T[], w: (t: T) => number): T {
   const total = items.reduce((s, i) => s + Math.max(0, w(i)), 0);
   let r = rand(g) * total;

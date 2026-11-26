@@ -1,5 +1,5 @@
 import { forecastMonth } from '../engine/economy';
-import { useGame } from './common';
+import { useGame } from './context';
 
 function monthsLabel(months: number) {
   return Number.isFinite(months) ? `${Math.floor(months * 10) / 10} 月` : '可持续';
@@ -14,58 +14,92 @@ function netColor(value: number) {
 }
 
 export function MonthlyChange({ net }: { net: number }) {
-  return <small className={netColor(net)} title="每月净变化预估">{signed(net)}/月</small>;
+  return (
+    <small className={netColor(net)} title="每月净变化预估">
+      {signed(net)}/月
+    </small>
+  );
 }
 
-function ReserveWarning({ resource, job, months, additionalWorkers }: {
+function ReserveWarning({
+  resource,
+  job,
+  months,
+  additionalWorkers,
+}: {
   resource: string;
   job: string;
   months: number;
   additionalWorkers: number | null;
 }) {
   if (months >= 3) return null;
-  return <p className="red">
-    {resource}预计仅撑 {monthsLabel(months)}。
-    {additionalWorkers === null ? `现有可改派人手不足，需补充${resource}。` : `再安排 ${additionalWorkers} 名弟子${job}可使收支不再为负。`}
-  </p>;
+  return (
+    <p className="red">
+      {resource}预计仅撑 {monthsLabel(months)}。
+      {additionalWorkers === null
+        ? `现有可改派人手不足，需补充${resource}。`
+        : `再安排 ${additionalWorkers} 名弟子${job}可使收支不再为负。`}
+    </p>
+  );
 }
 
 export function Finance() {
   const { g } = useGame();
   const { income, expense, net, monthsLeft, additionalWorkers, grain } = forecastMonth(g);
-  return <section className="card finance" aria-labelledby="finance-heading">
-    <h3 id="finance-heading">本月收支</h3>
-    <p className="dim">按未来三旬的差事、建筑与固定收支估算。</p>
-    <div className="grid g2">
-      <div>
-        <h4>银两</h4>
-        <dl className="kv">
-          <dt>经营收入</dt><dd>{income.trade} 两</dd>
-          <dt>坊市产出</dt><dd>{income.market} 两</dd>
-          <dt>月钱</dt><dd>{expense.wages} 两</dd>
-          <dt>建筑维护</dt><dd>{expense.maintenance} 两</dd>
-          <dt>每月净额</dt><dd className={netColor(net)}>{signed(net)} 两</dd>
-          <dt>库存可支撑</dt><dd>{monthsLabel(monthsLeft)}</dd>
-        </dl>
-        <ReserveWarning resource="银两" job="经营" months={monthsLeft} additionalWorkers={additionalWorkers} />
+  return (
+    <section className="card finance" aria-labelledby="finance-heading">
+      <h3 id="finance-heading">本月收支</h3>
+      <p className="dim">按未来三旬的差事、建筑与固定收支估算。</p>
+      <div className="grid g2">
+        <div>
+          <h4>银两</h4>
+          <dl className="kv">
+            <dt>经营收入</dt>
+            <dd>{income.trade} 两</dd>
+            <dt>坊市产出</dt>
+            <dd>{income.market} 两</dd>
+            <dt>月钱</dt>
+            <dd>{expense.wages} 两</dd>
+            <dt>建筑维护</dt>
+            <dd>{expense.maintenance} 两</dd>
+            <dt>每月净额</dt>
+            <dd className={netColor(net)}>{signed(net)} 两</dd>
+            <dt>库存可支撑</dt>
+            <dd>{monthsLabel(monthsLeft)}</dd>
+          </dl>
+          <ReserveWarning resource="银两" job="经营" months={monthsLeft} additionalWorkers={additionalWorkers} />
+        </div>
+        <div>
+          <h4>粮食</h4>
+          <dl className="kv">
+            <dt>农耕产出</dt>
+            <dd>{grain.income.farming}</dd>
+            <dt>农田产出</dt>
+            <dd>{grain.income.fields}</dd>
+            <dt>每月口粮</dt>
+            <dd>{grain.consumption}</dd>
+            <dt>每月净额</dt>
+            <dd className={netColor(grain.net)}>{signed(grain.net)}</dd>
+            <dt>库存可支撑</dt>
+            <dd>{monthsLabel(grain.monthsLeft)}</dd>
+          </dl>
+          <ReserveWarning
+            resource="粮食"
+            job="农耕"
+            months={grain.monthsLeft}
+            additionalWorkers={grain.additionalWorkers}
+          />
+        </div>
       </div>
-      <div>
-        <h4>粮食</h4>
-        <dl className="kv">
-          <dt>农耕产出</dt><dd>{grain.income.farming}</dd>
-          <dt>农田产出</dt><dd>{grain.income.fields}</dd>
-          <dt>每月口粮</dt><dd>{grain.consumption}</dd>
-          <dt>每月净额</dt><dd className={netColor(grain.net)}>{signed(grain.net)}</dd>
-          <dt>库存可支撑</dt><dd>{monthsLabel(grain.monthsLeft)}</dd>
-        </dl>
-        <ReserveWarning resource="粮食" job="农耕" months={grain.monthsLeft} additionalWorkers={grain.additionalWorkers} />
-      </div>
-    </div>
-  </section>;
+    </section>
+  );
 }
 
 export function UpgradeReserve({ silver, monthsLeft }: { silver: number; monthsLeft: number }) {
-  return <div className={monthsLeft < 2 ? 'red' : 'dim'}>
-    升级后余银 {silver} 两／{Number.isFinite(monthsLeft) ? `可支撑 ${monthsLabel(monthsLeft)}` : monthsLabel(monthsLeft)}
-  </div>;
+  return (
+    <div className={monthsLeft < 2 ? 'red' : 'dim'}>
+      升级后余银 {silver} 两／
+      {Number.isFinite(monthsLeft) ? `可支撑 ${monthsLabel(monthsLeft)}` : monthsLabel(monthsLeft)}
+    </div>
+  );
 }

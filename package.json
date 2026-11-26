@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "sim": "node --import tsx src/sim/simulate.ts",
     "test": "vitest run",
-    "export-data": "node --import tsx scripts/export-data.ts"
+    "export-data": "node --import tsx scripts/export-data.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -22,6 +25,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",

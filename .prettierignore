@@ -1,0 +1,6 @@
+# 构建产物与由工具生成的 JSON
+dist/
+node_modules/
+package-lock.json
+/public/data/
+/src/engine/__tests__/fixtures/

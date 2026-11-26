@@ -11,11 +11,13 @@ import type { AttrKey, Disciple, GameState, PendingDecision } from './types';
 import { alive, leader, libraryCap, log } from './world';
 
 export function decisionStep(p: PendingDecision) {
-  return p.kind === '奇遇' ? QUESTS.find(q => q.id === p.eventId)?.steps[p.step] : SECT_EVENTS.find(e => e.id === p.eventId);
+  return p.kind === '奇遇'
+    ? QUESTS.find((q) => q.id === p.eventId)?.steps[p.step]
+    : SECT_EVENTS.find((e) => e.id === p.eventId);
 }
 
 export function decisionActor(g: GameState, p: PendingDecision) {
-  return p.kind === '山门' ? leader(g) : alive(g).find(d => d.id === p.discipleId);
+  return p.kind === '山门' ? leader(g) : alive(g).find((d) => d.id === p.discipleId);
 }
 
 function unmet(g: GameState, d: Disciple, req?: EventCondition, region?: string) {
@@ -31,33 +33,47 @@ function unmet(g: GameState, d: Disciple, req?: EventCondition, region?: string)
 }
 
 export function decisionBlock(g: GameState, p: PendingDecision) {
-  const step = decisionStep(p), d = decisionActor(g, p);
+  const step = decisionStep(p),
+    d = decisionActor(g, p);
   if (!step || !d?.alive || g.turn >= p.expires) return '此事已经结束';
   return unmet(g, d, step.req, p.region);
 }
 
 export function offerQuest(g: GameState, d: Disciple, region: string) {
-  if (g.decisions.some(p => p.discipleId === d.id) || g.turn < (g.questCooldownUntil ?? 0)) return false;
-  const pool = QUESTS.filter(q => q.steps.length && !g.completedQuests.includes(q.id)
-    && !g.decisions.some(p => p.eventId === q.id) && !unmet(g, d, q.steps[0].req, region));
+  if (g.decisions.some((p) => p.discipleId === d.id) || g.turn < (g.questCooldownUntil ?? 0)) return false;
+  const pool = QUESTS.filter(
+    (q) =>
+      q.steps.length &&
+      !g.completedQuests.includes(q.id) &&
+      !g.decisions.some((p) => p.eventId === q.id) &&
+      !unmet(g, d, q.steps[0].req, region),
+  );
   if (!pool.length || !chance(g, 0.022)) return false;
-  const q = weighted(g, pool, x => x.weight);
-  g.decisions.push({ id: g.nextId++, kind: '奇遇', eventId: q.id, step: 0, discipleId: d.id, region, expires: g.turn + q.expires });
+  const q = weighted(g, pool, (x) => x.weight);
+  g.decisions.push({
+    id: g.nextId++,
+    kind: '奇遇',
+    eventId: q.id,
+    step: 0,
+    discipleId: d.id,
+    region,
+    expires: g.turn + q.expires,
+  });
   g.questCooldownUntil = g.turn + 6;
   log(g, '奇遇', `${d.name}在${REGION_MAP[region].name}遇到「${q.steps[0].title}」，请在奇遇页决定。`, undefined, true);
   return true;
 }
 
 export function offerSectEvent(g: GameState, annual: boolean) {
-  const pool = SECT_EVENTS.filter(e => Boolean(e.annual) === annual && !g.decisions.some(p => p.eventId === e.id));
-  if (!pool.length || !chance(g, annual ? 0.70 : 0.12)) return;
-  const e = weighted(g, pool, x => x.weight);
+  const pool = SECT_EVENTS.filter((e) => Boolean(e.annual) === annual && !g.decisions.some((p) => p.eventId === e.id));
+  if (!pool.length || !chance(g, annual ? 0.7 : 0.12)) return;
+  const e = weighted(g, pool, (x) => x.weight);
   g.decisions.push({ id: g.nextId++, kind: '山门', eventId: e.id, step: 0, expires: g.turn + 7 });
   log(g, '奇遇', `山门事务「${e.title}」待掌门定夺。`, [e.text], true);
 }
 
 export function expireDecisions(g: GameState) {
-  g.decisions = g.decisions.filter(p => {
+  g.decisions = g.decisions.filter((p) => {
     if (g.turn < p.expires && decisionActor(g, p)?.alive) return true;
     log(g, '奇遇', `「${decisionStep(p)?.title ?? p.eventId}」已过时机。`);
     return false;
@@ -83,7 +99,7 @@ function resolveOutcome(g: GameState, d: Disciple, out: DecisionOutcome) {
     changes.push(`粮价上涨，持续 ${out.grainPriceMonths} 个月`);
   }
   if (out.sectInjury) {
-    const affected = alive(g).filter(o => !o.expedition);
+    const affected = alive(g).filter((o) => !o.expedition);
     for (const o of affected) o.injury = clamp(o.injury + out.sectInjury, 0, 100);
     changes.push(`在山弟子 ${affected.length} 人染病，伤势 +${out.sectInjury}`);
   }
@@ -92,7 +108,7 @@ function resolveOutcome(g: GameState, d: Disciple, out: DecisionOutcome) {
 
 export function chooseDecision(g: GameState, id: number, optionIndex: number) {
   if (g.retreat) return '×掌门正在闭关';
-  const p = g.decisions.find(event => event.id === id);
+  const p = g.decisions.find((event) => event.id === id);
   if (!p) return '×无此待决事件';
   const blocked = decisionBlock(g, p);
   if (blocked) return '×' + blocked;
@@ -107,10 +123,10 @@ export function chooseDecision(g: GameState, id: number, optionIndex: number) {
   }
   if (p.kind === '奇遇' && option.next !== undefined && d.alive) {
     p.step = option.next;
-    p.expires = g.turn + QUESTS.find(q => q.id === p.eventId)!.expires;
+    p.expires = g.turn + QUESTS.find((q) => q.id === p.eventId)!.expires;
     changes.push(`后续：${decisionStep(p)!.title}`);
   } else {
-    g.decisions = g.decisions.filter(event => event !== p);
+    g.decisions = g.decisions.filter((event) => event !== p);
     if (p.kind === '奇遇') g.completedQuests.push(p.eventId);
   }
   const text = `${d.name} · ${step.title} · ${option.label}`;
