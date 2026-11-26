@@ -1,14 +1,14 @@
-import { BUILDING_IDS, RANKS, RANK_LIMITS, buildingCost } from '../data/core';
+import { BUILDING_IDS, RANKS, RANK_LIMITS, MAX_BUILDING_LEVEL, buildingCost } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { SECTS } from '../data/world';
 import { addHistory, genDisciple, powerScore } from './disciple';
-import { applyAftermath, fight, toFighter } from './combat';
+import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { clamp, randInt } from './rng';
 import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
-import { alive, capacity, genRival, libraryCap, log, playerAlign, refreshCandidates, refreshMarket, trimLogDetails } from './world';
+import { alive, auctionOpen, capacity, genRival, libraryCap, log, marketPrice, playerAlign, refreshAuction, refreshCandidates, refreshMarket, trimLogDetails } from './world';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export const ORIGINS: Record<Alignment, { label: string; desc: string; skills: string[]; library: string[]; align: number }> = {
   正: { label: '玄门正宗', desc: '道家传承，纯阳功配清风剑法，正道中人多有好感。', skills: ['chunyang', 'qingfeng', 'tiyun'], library: ['chunyang', 'qingfeng', 'tiyun', 'tuna', 'jichujian', 'luohan'], align: 40 },
@@ -24,7 +24,7 @@ export function newGame(sectName: string, leaderName: string, origin: Alignment,
     items: { jinchuang: 3, peiyuan: 1 },
     buildings: Object.fromEntries(BUILDING_IDS.map(b => [b, 0])) as Record<BuildingId, number>,
     library: [...o.library], disciples: [], graveyard: [], candidates: [], rivals: [], log: [], tournaments: [],
-    tournamentEntrants: [], market: { skills: [], items: [] },
+    tournamentEntrants: [], auction: { year: 0, items: [] }, market: { skills: [], items: [] },
     stats: { recruited: 0, breakthroughs: 0, battlesWon: 0, battlesLost: 0, deaths: 0, deserted: 0 }, nextId: 1,
   };
   g.buildings['正殿'] = 1; g.buildings['练武场'] = 1; g.buildings['藏经阁'] = 1; g.buildings['农田'] = 1;
@@ -93,19 +93,32 @@ export function setRank(g: GameState, id: string, rank: Rank) {
 
 export function upgradeBuilding(g: GameState, id: BuildingId) {
   const lv = g.buildings[id];
-  if (lv >= 5) return fail('已满级');
+  if (lv === undefined) return fail('无此建筑');
+  if (lv >= MAX_BUILDING_LEVEL) return fail('已满级');
   const c = buildingCost(id, lv);
   if (g.res.silver < c.silver || g.res.iron < c.iron) return fail('资源不足');
   g.res.silver -= c.silver; g.res.iron -= c.iron;
   g.buildings[id]++;
   log(g, '经营', `${id}${lv ? '升至' : '建成'}${g.buildings[id]}级。（银${c.silver}${c.iron ? ' 铁' + c.iron : ''}）`);
-  if (id === '坊市' && lv === 0) refreshMarket(g);
+  if (id === '坊市' && lv === 0) { refreshMarket(g); refreshAuction(g); }
   return `${id}升至${g.buildings[id]}级`;
+}
+
+export function chooseAlchemy(g: GameState, id?: string) {
+  const lv = g.buildings['丹房'];
+  if (!lv) return fail('尚未建成丹房');
+  const item = id ? ITEM_MAP[id] : undefined;
+  if (id && (!item?.craft?.herbs || item.grade > lv)) return fail('丹房等级不足或无此丹方');
+  g.alchemyRecipe = id;
+  const text = item ? `丹房每月炼制${item.name}。` : '丹房恢复按现有药材自动配方。';
+  log(g, '经营', text);
+  return text;
 }
 
 export function buySkill(g: GameState, sid: string) {
   const s = SKILL_MAP[sid];
-  const price = GRADE_PRICE[s.grade];
+  if (!s || !g.market.skills.includes(sid) || g.library.includes(sid)) return fail('无此秘籍在售');
+  const price = marketPrice(g, GRADE_PRICE[s.grade]);
   if (g.res.silver < price) return fail('银两不足');
   if (g.library.length >= libraryCap(g)) return fail('藏经阁已满');
   g.res.silver -= price;
@@ -114,14 +127,18 @@ export function buySkill(g: GameState, sid: string) {
   log(g, '经营', `于坊市购得秘籍《${s.name}》，花费${price}两。`);
   return `购得《${s.name}》`;
 }
-export function buyItem(g: GameState, idx: number) {
-  const id = g.market.items[idx];
+export function buyItem(g: GameState, idx: number, auction = false) {
+  if (!g.buildings['坊市'] || (auction && !auctionOpen(g))) return fail('坊市尚未开售');
+  const stock = auction ? g.auction.items : g.market.items;
+  const id = stock[idx];
   const it = ITEM_MAP[id];
   if (!it) return fail('无货');
-  if (g.res.silver < it.price) return fail('银两不足');
-  g.res.silver -= it.price;
+  const price = marketPrice(g, it.price);
+  if (g.res.silver < price) return fail('银两不足');
+  g.res.silver -= price;
   g.items[id] = (g.items[id] ?? 0) + 1;
-  g.market.items.splice(idx, 1);
+  stock.splice(idx, 1);
+  log(g, '经营', `于${auction ? '拍卖会' : '坊市'}购得${it.name}，花费${price}两。`);
   return `购得${it.name}`;
 }
 export function sellItem(g: GameState, id: string) {
@@ -129,14 +146,18 @@ export function sellItem(g: GameState, id: string) {
   if (!(g.items[id] > 0)) return fail('无此物');
   const v = Math.round(it.price * 0.5);
   g.items[id]--; g.res.silver += v;
-  return `卖出${it.name}，得银${v}`;
+  const text = `卖出${it.name}，得银${v}`;
+  log(g, '经营', text);
+  return text;
 }
 export const RES_PRICE = { herbs: 2, iron: 4, grain: 1 } as const;
 export function sellRes(g: GameState, k: keyof typeof RES_PRICE, n: number) {
   n = Math.min(n, g.res[k]);
   if (n <= 0) return fail('数量不足');
   g.res[k] -= n; const v = n * RES_PRICE[k]; g.res.silver += v;
-  return `卖出${n}，得银${v}`;
+  const text = `卖出${({ herbs: '药材', iron: '精铁', grain: '粮食' })[k]}${n}，得银${v}`;
+  log(g, '经营', text);
+  return text;
 }
 export function forgetSkill(g: GameState, sid: string) {
   g.library = g.library.filter(x => x !== sid);
@@ -175,7 +196,7 @@ export function visit(g: GameState, rid: string, did: string) {
   const opp = [...r.members].filter(m => m.alive).sort((a, b) => Math.abs(a.realm - d.realm) - Math.abs(b.realm - d.realm) || powerScore(b) - powerScore(a))[0];
   if (!opp) return fail('对方无人');
   r.cooldown = g.turn + 6;
-  const A = toFighter(d), B = toFighter(opp);
+  const A = sparringFighter(g, d), B = toFighter(opp);
   const res = fight(g, A, B, `${d.name}拜访${r.name}，与${opp.name}切磋`);
   applyAftermath(d, A, res.hpRatio[0], false);
   const powerF = Math.sqrt(r.power);
@@ -248,6 +269,12 @@ export function migrateSave(raw: unknown): GameState | null {
     }
     trimLogDetails(g.log);
     g.version = 2;
+  }
+  if (g.version === 2) {
+    for (const id of BUILDING_IDS) g.buildings[id] ??= 0;
+    g.auction = { year: 0, items: [] };
+    g.version = 3;
+    refreshAuction(g);
   }
   return g;
 }

@@ -20,8 +20,8 @@ export const REALMS = [
   { name: '不入流', need: 200, base: 0.85, mult: 1.0, hp: 60, neili: 20, life: 0 },
   { name: '三流', need: 800, base: 0.7, mult: 1.25, hp: 120, neili: 50, life: 5 },
   { name: '二流', need: 2500, base: 0.55, mult: 1.6, hp: 220, neili: 100, life: 8 },
-  { name: '一流', need: 7000, base: 0.4, mult: 2.05, hp: 350, neili: 180, life: 10 },
-  { name: '绝顶', need: 18000, base: 0.28, mult: 2.6, hp: 500, neili: 300, life: 15 },
+  { name: '一流', need: 8100, base: 0.4, mult: 2.05, hp: 350, neili: 180, life: 10 },
+  { name: '绝顶', need: 36000, base: 0.28, mult: 2.6, hp: 500, neili: 300, life: 15 },
   { name: '宗师', need: 45000, base: 0.16, mult: 3.3, hp: 660, neili: 480, life: 20 },
   { name: '大宗师', need: Infinity, base: 0, mult: 4.2, hp: 850, neili: 750, life: 30 },
 ];
@@ -57,16 +57,24 @@ export const BUILDINGS: Record<BuildingId, { desc: string; base: { silver: numbe
   丹房: { desc: '每月自动消耗药材炼制丹药', base: { silver: 300, iron: 20 }, effect: lv => lv ? `每月炼丹 ${lv} 炉` : '未建造' },
   药圃: { desc: '每旬产出药材', base: { silver: 150 }, effect: lv => `药材 +${lv * 3}/旬` },
   农田: { desc: '每旬产出粮食，农耕加成', base: { silver: 120 }, effect: lv => `粮食 +${lv * 4}/旬，农耕 +${lv * 15}%` },
-  坊市: { desc: '每旬产出银两，经营加成，可购买秘籍', base: { silver: 250 }, effect: lv => `银两 +${lv * 10}/旬，经营 +${lv * 15}%` },
+  坊市: { desc: '每旬产出银两，经营加成，可购买秘籍', base: { silver: 250 }, effect: lv => `银两 +${lv * MARKET_INCOME}/旬，经营 +${lv * 15}%` },
+  演武堂: { desc: '提高本派应战表现', base: { silver: 230, iron: 8 }, effect: lv => `大会与切磋伤害 +${lv * SPARRING_PER_LEVEL}%` },
+  护山大阵: { desc: '门派战中庇护守山弟子', base: { silver: 320, iron: 15 }, effect: lv => `守方气血与攻防 +${lv * DEFENSE_PER_LEVEL}%` },
   铁匠铺: { desc: '每月消耗精铁打造兵器', base: { silver: 220, iron: 30 }, effect: lv => lv ? `每月打造 ${lv} 件` : '未建造' },
 };
+export const MAX_BUILDING_LEVEL = 10;
+export const SPARRING_PER_LEVEL = 3;
+export const DEFENSE_PER_LEVEL = 5;
+export const AUCTION_MONTH = 10; // 冬月
+export const MARKET_INCOME = 14;
+export const wageFor = (rank: Rank, realm: number) => Math.round(RANKS[rank].wage * (1 + 0.2 * realm));
 export const maintenance = (b: Record<BuildingId, number>) => Math.round(Object.values(b).reduce((s, lv) => s + Math.pow(lv, 1.6) * 5, 0));
 export const RANK_LOYALTY: Record<Rank, number> = { 掌门: 50, 长老: 20, 亲传: 14, 内门: 7, 外门: 0 };
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
 export const buildingCost = (id: BuildingId, lv: number) => {
   const b = BUILDINGS[id].base;
   const f = Math.pow(1.8, lv);
-  return { silver: Math.round(b.silver * f), iron: Math.round((b.iron ?? 0) * f) };
+  return { silver: Math.round(b.silver * f), iron: Math.round(Math.max(lv >= 5 ? 8 : 0, b.iron ?? 0) * f) };
 };
 
 // ===== 门派称号 =====

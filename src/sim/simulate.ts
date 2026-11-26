@@ -1,12 +1,13 @@
 // 无界面批量模拟：npm run sim -- [年数] [种子]
 // 用简单 AI 策略自动经营，输出数值统计，用于调平衡。
-import { REALMS, RANKS, buildingCost, BUILDING_IDS } from '../data/core';
+import { REALMS, buildingCost, BUILDING_IDS, MAX_BUILDING_LEVEL, TOURNAMENT_TURN, wageFor } from '../data/core';
+import { ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { REGIONS } from '../data/world';
 import { canLearn, powerScore } from '../engine/disciple';
-import { newGame, recruit, setRank, toggleEntrant, upgradeBuilding } from '../engine/game';
+import { buyItem, buySkill, chooseAlchemy, newGame, recruit, sellRes, setRank, toggleEntrant, upgradeBuilding } from '../engine/game';
 import { advanceTurn, applyItem } from '../engine/turn';
-import { alive, capacity, heroRanking, sectRanking } from '../engine/world';
+import { alive, auctionOpen, capacity, heroRanking, marketPrice, sectRanking } from '../engine/world';
 import { pick, rand } from '../engine/rng';
 import type { GameState } from '../engine/types';
 
@@ -14,6 +15,11 @@ declare const process: { argv: string[] };
 const years = Number(process.argv[2] ?? 10);
 const seed = Number(process.argv[3] ?? 12345);
 const g: GameState = newGame('青云门', '', '正', seed);
+const buildingPlan = [
+  ['农田', 4], ['坊市', 6], ['正殿', 4], ['练武场', 5], ['藏经阁', 6],
+  ['丹房', 4], ['演武堂', 6], ['护山大阵', 3], ['铁匠铺', 2], ['药圃', 1],
+] as const;
+console.log(`开派实力排名 ${sectRanking(g).findIndex(s => s.player) + 1}`);
 
 function ai(g: GameState) {
   const ds = alive(g);
@@ -21,9 +27,42 @@ function ai(g: GameState) {
   const cands = g.candidates.map((c, i) => ({ c, i, v: Object.values(c.view).reduce((s, r) => s + r[0] + r[1], 0) })).sort((a, b) => b.v - a.v);
   for (const x of cands) if (ds.length < capacity(g) && g.res.silver > x.c.cost + 300) { recruit(g, x.i); break; }
   // 建筑
-  for (const b of ['农田', '正殿', '练武场', '藏经阁', '坊市', '药圃', '丹房', '铁匠铺'] as const) {
+  for (const [b, target] of buildingPlan) {
     const c = buildingCost(b, g.buildings[b]);
-    if (g.buildings[b] < 5 && g.res.silver > c.silver * 1.6 + 200 && g.res.iron >= c.iron) { upgradeBuilding(g, b); break; }
+    if (g.buildings[b] < Math.min(MAX_BUILDING_LEVEL, target) && g.res.silver > c.silver * 1.15 + 300 && g.res.iron >= c.iron) {
+      upgradeBuilding(g, b);
+      break;
+    }
+  }
+  if (g.turn % 3 === 0 && g.buildings['丹房'] >= 3) {
+    const recipe = g.buildings['丹房'] >= 4 && g.res.herbs > 250 ? 'yanshou' : 'yijin';
+    if (g.alchemyRecipe !== recipe) chooseAlchemy(g, recipe);
+  }
+  const best = [...ds].sort((a, b) => powerScore(b) - powerScore(a));
+  const champion = best[0];
+  const matchesWeapon = (id: string) => {
+    const weapon = ITEM_MAP[id].weapon;
+    return weapon && champion.skills.some(s => s.level > 0 && SKILL_MAP[s.id].type === weapon.type);
+  };
+  if (g.turn % 3 === 0) {
+    if (g.res.herbs > 700 && g.res.silver < 1800) sellRes(g, 'herbs', 150);
+    if (g.res.iron > 600 && g.res.silver < 6200) sellRes(g, 'iron', 80);
+    const weapon = champion.weapon ? ITEM_MAP[champion.weapon].weapon!.atk : 0;
+    const auctionIndex = auctionOpen(g) && g.auction.items.findIndex(id => matchesWeapon(id) && ITEM_MAP[id].weapon!.atk > weapon && g.res.silver > marketPrice(g, ITEM_MAP[id].price) + 2500);
+    if (auctionIndex !== false && auctionIndex >= 0) {
+      const id = g.auction.items[auctionIndex];
+      if (!buyItem(g, auctionIndex, true).startsWith('×')) applyItem(g, champion, id);
+    } else {
+      const index = g.market.items.findIndex(id => matchesWeapon(id) && ITEM_MAP[id].weapon!.atk > weapon && g.res.silver > ITEM_MAP[id].price + 450);
+      if (index >= 0) {
+        const id = g.market.items[index];
+        if (!buyItem(g, index).startsWith('×')) applyItem(g, champion, id);
+      }
+    }
+    const manual = g.market.skills.find(id => SKILL_MAP[id].grade >= 3 && !g.library.includes(id));
+    if (manual && g.res.silver > 6500) buySkill(g, manual);
+    if (champion.attrs.gengu < 80 && g.items.yijin > 0) applyItem(g, champion, 'yijin');
+    if (champion.lifespan - champion.age <= 8 && g.items.yanshou > 0) applyItem(g, champion, 'yanshou');
   }
   // 晋升
   for (const d of ds) {
@@ -32,29 +71,35 @@ function ai(g: GameState) {
   }
   // 差事
   const needGrain = g.res.grain < ds.length * 15;
-  const needSilver = g.res.silver < 200;
-  let farmers = 0, traders = 0;
+  const needSilver = g.res.silver < 650 + g.turn * 5;
+  let farmers = 0, traders = 0, miners = 0;
+  const prepare = g.turn % 36 >= TOURNAMENT_TURN - 3 && g.turn % 36 <= TOURNAMENT_TURN;
+  if (g.turn % 36 === TOURNAMENT_TURN - 3) {
+    g.tournamentEntrants = [];
+    for (const d of best.filter(d => !d.expedition).slice(0, 2)) toggleEntrant(g, d.id);
+  }
   for (const d of [...ds].sort((a, b) => a.realm - b.realm)) {
     if (d.expedition) continue;
+    if (prepare && g.tournamentEntrants.includes(d.id)) {
+      if (d.injury >= 20 && g.items.jinchuang > 0) applyItem(g, d, 'jinchuang');
+      d.task = { kind: d.injury > 0 || d.stamina < 50 ? '休养' : '修炼' };
+      continue;
+    }
     if (d.injury > 40) { d.task = { kind: '休养' }; if (g.items['huichun'] > 0) applyItem(g, d, 'huichun'); else if (g.items['jinchuang'] > 0) applyItem(g, d, 'jinchuang'); continue; }
     if (d.stamina < 25) { d.task = { kind: '休养' }; continue; }
     if (needGrain && farmers < 2 && d.rank !== '掌门') { d.task = { kind: '农耕' }; farmers++; continue; }
     if (needSilver && traders < 2 && d.rank !== '掌门') { d.task = { kind: '经营' }; traders++; continue; }
+    if (g.res.iron < 180 && miners < 1 && g.turn > 36 && d.realm < 2 && d.rank !== '掌门') { d.task = { kind: '采矿' }; miners++; continue; }
     if (d.cultivation >= REALMS[d.realm].need * 0.9 && g.items['pojing'] > 0) applyItem(g, d, 'pojing');
     if (g.items['peiyuan'] > 0 && d.realm >= 1) applyItem(g, d, 'peiyuan');
     // 研习可学的最好武学
     const learnable = g.library.map(id => SKILL_MAP[id]).filter(s => !canLearn(d, s)).sort((a, b) => b.grade - a.grade);
     const r = rand(g);
-    if (r < 0.15 && d.injury < 10) {
+    if (r < 0.12 && d.injury < 10) {
       const reg = REGIONS.filter(x => x.danger <= d.realm + 1);
       d.task = { kind: '历练', regionId: pick(g, reg).id };
-    } else if (r < 0.55 && learnable.length) d.task = { kind: '研习', skillId: pick(g, learnable.slice(0, 3)).id };
+    } else if (r < (best.slice(0, 5).includes(d) ? 0.46 : 0.72) && learnable.length) d.task = { kind: '研习', skillId: pick(g, learnable.slice(0, 3)).id };
     else d.task = { kind: '修炼' };
-  }
-  // 大会人选
-  if (g.turn % 36 === 20) {
-    g.tournamentEntrants = [];
-    for (const d of [...ds].filter(d => d.rank !== '掌门').sort((a, b) => powerScore(b) - powerScore(a)).slice(0, 2)) toggleEntrant(g, d.id);
   }
 }
 
@@ -72,5 +117,5 @@ console.log('stats', g.stats, 'buildings', BUILDING_IDS.map(b => b + g.buildings
 console.log('高手榜:');
 for (const h of heroRanking(g, 12)) console.log(`  ${h.d.name} ${h.sect} ${REALMS[h.d.realm].name} 战力${h.power} 年龄${h.d.age}`);
 console.log('本派:');
-for (const d of alive(g)) console.log(`  ${d.name} ${d.rank} ${REALMS[d.realm].name} 修为${Math.round(d.cultivation)} 战力${powerScore(d)} 忠${Math.round(d.loyalty)} 武学:${d.skills.map(s => SKILL_MAP[s.id].name + s.level).join(',')} 月钱${RANKS[d.rank].wage}`);
+for (const d of alive(g)) console.log(`  ${d.name} ${d.rank} ${REALMS[d.realm].name} 修为${Math.round(d.cultivation)} 战力${powerScore(d)} 忠${Math.round(d.loyalty)} 武学:${d.skills.map(s => SKILL_MAP[s.id].name + s.level).join(',')} 月钱${wageFor(d.rank, d.realm)}`);
 console.log('log entries', g.log.length, 'json KB', Math.round(JSON.stringify(g).length / 1024), 'ms', Date.now() - t0);

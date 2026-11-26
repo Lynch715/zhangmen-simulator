@@ -1,4 +1,4 @@
-import { ATTR_KEYS, ATTR_NAMES, RANK_LOYALTY, REALMS, TASKS, TOURNAMENT_TURN, maintenance } from '../data/core';
+import { ATTR_KEYS, ATTR_NAMES, RANK_LOYALTY, REALMS, MARKET_INCOME, TASKS, TOURNAMENT_TURN, maintenance } from '../data/core';
 import { ITEMS, ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { REGION_MAP } from '../data/world';
@@ -7,7 +7,7 @@ import { die, expeditionTurn, levelUps } from './expedition';
 import { chance, clamp, pick, randInt, weighted } from './rng';
 import { runTournament } from './tournament';
 import type { Disciple, GameState } from './types';
-import { alive, log, monthlyWorld, rankWage, refreshCandidates, refreshMarket, yearSummary, yearlyWorld } from './world';
+import { alive, log, monthlyWorld, rankWage, refreshAuction, refreshCandidates, refreshMarket, yearSummary, yearlyWorld } from './world';
 import { TRAIT_MAP } from '../data/traits';
 
 /** 推进一旬。直接修改传入的 state（调用方负责 clone）。 */
@@ -88,7 +88,7 @@ export function advanceTurn(g: GameState) {
 
   // —— 建筑产出
   prod.grain += g.buildings['农田'] * 4;
-  prod.silver += g.buildings['坊市'] * 10;
+  prod.silver += g.buildings['坊市'] * MARKET_INCOME;
   prod.herbs += g.buildings['药圃'] * 3;
   for (const k of Object.keys(prod) as (keyof typeof prod)[]) g.res[k] += Math.round(prod[k]);
 
@@ -104,7 +104,10 @@ export function advanceTurn(g: GameState) {
     const wage = rankWage(g);
     const upkeep = maintenance(g.buildings);
     g.res.silver -= Math.min(g.res.silver, upkeep);
-    if (g.res.silver >= wage) { g.res.silver -= wage; }
+    if (g.res.silver >= wage) {
+      g.res.silver -= wage;
+      log(g, '经营', `发放月钱 ${wage} 两，建筑维护 ${upkeep} 两。`);
+    }
     else { unpaid = true; g.res.silver = 0; log(g, '经营', `银两不足，无法发放月钱（需${wage}），弟子怨声载道。`, undefined, true); }
     alchemy(g);
     forge(g);
@@ -145,7 +148,7 @@ export function advanceTurn(g: GameState) {
 
   g.turn++;
   // —— 新月：招徒、坊市
-  if (g.turn % 3 === 0) { refreshCandidates(g); refreshMarket(g); }
+  if (g.turn % 3 === 0) { refreshCandidates(g); refreshMarket(g); refreshAuction(g); }
 }
 
 export function tryBreakthrough(g: GameState, d: Disciple) {
@@ -186,15 +189,18 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
 function alchemy(g: GameState) {
   const lv = g.buildings['丹房'];
   const made: string[] = [];
+  let spent = 0;
   for (let i = 0; i < lv; i++) {
-    const pool = ITEMS.filter(it => it.kind === '丹药' && it.craft?.herbs && it.grade <= lv && g.res.herbs >= it.craft.herbs);
+    const pool = ITEMS.filter(it => (!g.alchemyRecipe || it.id === g.alchemyRecipe) && it.kind === '丹药' && it.craft?.herbs && it.grade <= lv && g.res.herbs >= it.craft.herbs);
     if (!pool.length) break;
-    const it = weighted(g, pool, x => 6 - x.grade);
-    g.res.herbs -= it.craft!.herbs!;
+    const it = g.alchemyRecipe ? pool[0] : weighted(g, pool, x => 6 - x.grade);
+    const cost = it.craft!.herbs!;
+    g.res.herbs -= cost;
+    spent += cost;
     g.items[it.id] = (g.items[it.id] ?? 0) + 1;
     made.push(it.name);
   }
-  if (made.length) log(g, '经营', `丹房炼成：${made.join('、')}`);
+  if (made.length) log(g, '经营', `丹房炼成：${made.join('、')}（耗药材 ${spent}）`);
 }
 function forge(g: GameState) {
   const lv = g.buildings['铁匠铺'];
@@ -242,6 +248,14 @@ export function applyItem(g: GameState, d: Disciple, itemId: string): string {
   if (u.neili) { d.neili = maxNeili(d); parts.push('内力回满'); }
   if (u.breakthrough) { d.btBoost += u.breakthrough; parts.push(`突破率+${u.breakthrough * 100}%`); }
   if (u.attr) { const k = pick(g, ATTR_KEYS); const v = randInt(g, 3, 6); d.attrs[k] = Math.min(100, d.attrs[k] + v); parts.push(`${ATTR_NAMES[k]}+${v}`); }
+  for (const k of ATTR_KEYS) {
+    const amount = u.attrs?.[k];
+    if (!amount) continue;
+    const next = Math.min(100, d.attrs[k] + amount);
+    parts.push(`${ATTR_NAMES[k]}+${next - d.attrs[k]}`);
+    d.attrs[k] = next;
+  }
+  if (u.lifespan) { d.lifespan += u.lifespan; parts.push(`寿元+${u.lifespan}年`); }
   g.items[itemId]--;
   const t = `${d.name}服下${it.name}：${parts.join('，')}`;
   log(g, '人事', t);

@@ -1,4 +1,4 @@
-import { REALMS } from '../data/core';
+import { REALMS, SPARRING_PER_LEVEL } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { attrFactor, mainNeigong, maxHp, maxNeili, traitMod } from './disciple';
@@ -20,6 +20,7 @@ export interface Fighter {
   attacks: Attack[];
   weaponType?: string;
   weaponAtk: number;
+  damageBonus?: number;
 }
 
 export function toFighter(d: Disciple, scale = 1): Fighter {
@@ -52,6 +53,10 @@ export function toFighter(d: Disciple, scale = 1): Fighter {
     weaponType: w?.weapon?.type,
     weaponAtk: w?.weapon?.atk ?? 0,
   };
+}
+
+export function sparringFighter(g: GameState, d: Disciple): Fighter {
+  return { ...toFighter(d), damageBonus: g.buildings['演武堂'] * SPARRING_PER_LEVEL / 100 };
 }
 
 export interface FightResult {
@@ -95,7 +100,7 @@ export function fight(g: GameState, A: Fighter, B: Fighter, title?: string): Fig
       const crit = rand(g) < atk.crit;
       if (crit) dmg *= 1.5;
       dmg = Math.max(dmg * 0.15, dmg - dfn.defense);
-      dmg = Math.round(dmg);
+      dmg = Math.round(dmg * (1 + (atk.damageBonus ?? 0)));
       dfn.hp -= dmg;
       log.push(`${head}，${crit ? '正中要害，' : '击中'}${dfn.name}，伤 ${dmg}（${Math.max(0, dfn.hp)}/${dfn.maxHp}）`);
       if (dfn.hp <= 0) { log.push(`${dfn.name}支撑不住，败下阵来。`); break outer; }

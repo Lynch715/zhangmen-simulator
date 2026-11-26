@@ -92,7 +92,7 @@ export interface Resources {
   iron: number;
 }
 
-export type BuildingId = '正殿' | '练武场' | '藏经阁' | '丹房' | '药圃' | '农田' | '坊市' | '铁匠铺';
+export type BuildingId = '正殿' | '练武场' | '藏经阁' | '丹房' | '药圃' | '农田' | '坊市' | '铁匠铺' | '演武堂' | '护山大阵';
 
 export interface RivalSect {
   id: string;
@@ -151,6 +151,8 @@ export interface GameState {
   log: LogEntry[];
   tournaments: TournamentResult[];
   tournamentEntrants: string[];
+  alchemyRecipe?: string;
+  auction: { year: number; items: string[] };
   market: { skills: string[]; items: string[] };
   stats: { recruited: number; breakthroughs: number; battlesWon: number; battlesLost: number; deaths: number; deserted: number };
   nextId: number;

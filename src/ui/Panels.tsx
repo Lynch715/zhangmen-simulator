@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ATTR_KEYS, ATTR_NAMES, BUILDINGS, BUILDING_IDS, REALMS, SECT_TITLES, TOURNAMENT_TURN, buildingCost, maintenance } from '../data/core';
-import { ITEM_MAP } from '../data/items';
+import { ATTR_KEYS, ATTR_NAMES, BUILDINGS, BUILDING_IDS, REALMS, SECT_TITLES, MAX_BUILDING_LEVEL, TOURNAMENT_TURN, buildingCost, maintenance } from '../data/core';
+import { ITEMS, ITEM_MAP } from '../data/items';
 import { GRADE_NAMES, GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { TRAIT_MAP } from '../data/traits';
 import { REGIONS } from '../data/world';
 import { canLearn, turnLabel } from '../engine/disciple';
-import { RES_PRICE, ally, buyItem, buySkill, exchangeSkill, forgetSkill, gift, recruit, sellItem, sellRes, toggleEntrant, upgradeBuilding, visit } from '../engine/game';
+import { RES_PRICE, ally, buyItem, buySkill, chooseAlchemy, exchangeSkill, forgetSkill, gift, recruit, sellItem, sellRes, toggleEntrant, upgradeBuilding, visit } from '../engine/game';
 import type { LogKind } from '../engine/types';
-import { alive, capacity, heroRanking, libraryCap, playerAlign, rankWage, sectRanking, sectTitle } from '../engine/world';
+import { alive, auctionOpen, capacity, heroRanking, libraryCap, marketPrice, playerAlign, rankWage, sectRanking, sectTitle } from '../engine/world';
 import { Bar, Realm, attrColor, useGame } from './common';
 
 // ===== 总览 =====
@@ -119,10 +119,13 @@ export function Buildings() {
     <div className="grid g4">{BUILDING_IDS.map(id => {
       const lv = g.buildings[id]; const c = buildingCost(id, lv); const b = BUILDINGS[id];
       return <div className="card" key={id}>
-        <div className="row"><span className="gold" style={{ fontSize: 16 }}>{id}</span><span className="sp" /><span>{'◆'.repeat(lv)}<span className="faint">{'◇'.repeat(5 - lv)}</span></span></div>
+        <div className="row"><span className="gold" style={{ fontSize: 16 }}>{id}</span><span className="sp" /><span>{lv}/{MAX_BUILDING_LEVEL}级</span></div>
         <div className="dim" style={{ fontSize: 12, minHeight: 36 }}>{b.desc}</div>
         <div>当前：{b.effect(lv)}</div>
-        {lv < 5 ? <><div className="faint">下一级：{b.effect(lv + 1)}</div>
+        {id === '丹房' && lv > 0 && <label className="row">炼丹配方 <select value={g.alchemyRecipe ?? ''} onChange={e => act(g => chooseAlchemy(g, e.target.value || undefined))}>
+          <option value="">自动配方</option>{ITEMS.filter(it => it.craft?.herbs && it.grade <= lv).map(it => <option key={it.id} value={it.id}>{it.name}（药材 {it.craft?.herbs}）</option>)}
+        </select></label>}
+        {lv < MAX_BUILDING_LEVEL ? <><div className="faint">下一级：{b.effect(lv + 1)}</div>
           <div className="row" style={{ marginTop: 6 }}><span className="dim">银{c.silver}{c.iron ? ` 铁${c.iron}` : ''}</span><span className="sp" />
             <button disabled={g.res.silver < c.silver || g.res.iron < c.iron} onClick={() => act(g => upgradeBuilding(g, id))}>{lv ? '升级' : '建造'}</button></div></>
           : <div className="gold">已满级</div>}
@@ -158,12 +161,18 @@ export function Storage() {
       <h2>坊市</h2>
       {g.buildings['坊市'] <= 0 ? <div className="card faint">尚未建造坊市。</div> : <div className="card">
         <h3 style={{ marginTop: 0 }}>秘籍</h3>
-        <table><tbody>{g.market.skills.map(id => { const s = SKILL_MAP[id]; return <tr key={id} title={s.desc}><td className="gold">{s.name}</td><td className="dim">{GRADE_NAMES[s.grade]}·{s.type}</td><td>{GRADE_PRICE[s.grade]}两</td>
+        <table><tbody>{g.market.skills.map(id => { const s = SKILL_MAP[id]; return <tr key={id} title={s.desc}><td className="gold">{s.name}</td><td className="dim">{GRADE_NAMES[s.grade]}·{s.type}</td><td>{marketPrice(g, GRADE_PRICE[s.grade])}两</td>
           <td><button className="small" onClick={() => act(g => buySkill(g, id))}>购买</button></td></tr>; })}</tbody></table>
         {!g.market.skills.length && <p className="faint">本月无秘籍出售。</p>}
         <h3>货品</h3>
-        <table><tbody>{g.market.items.map((id, i) => <tr key={i}><td>{ITEM_MAP[id].name}</td><td className="dim">{ITEM_MAP[id].desc}</td><td>{ITEM_MAP[id].price}两</td>
+        <table><tbody>{g.market.items.map((id, i) => <tr key={i}><td>{ITEM_MAP[id].name}</td><td className="dim">{ITEM_MAP[id].desc}</td><td>{marketPrice(g, ITEM_MAP[id].price)}两</td>
           <td><button className="small" onClick={() => act(g => buyItem(g, i))}>购买</button></td></tr>)}</tbody></table>
+        <h3>冬月拍卖会</h3>
+        {auctionOpen(g) ? <table><tbody>{g.auction.items.map((id, index) => <tr key={id}>
+          <td className="gold">{ITEM_MAP[id].name}</td><td>{ITEM_MAP[id].desc}</td><td>{marketPrice(g, ITEM_MAP[id].price)}两</td>
+          <td><button className="small" onClick={() => act(g => buyItem(g, index, true))}>竞买</button></td>
+        </tr>)}</tbody></table> : <p className="faint">每年冬月开场，声望越高折扣越大。</p>}
+        {auctionOpen(g) && !g.auction.items.length && <p className="faint">本次拍卖已售罄。</p>}
         <p className="faint">每月初刷新，坊市等级越高货品越多越好。</p>
       </div>}
       <h3>江湖地区</h3>

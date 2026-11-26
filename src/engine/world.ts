@@ -1,4 +1,4 @@
-import { RANKS, REALMS, SECT_TITLES } from '../data/core';
+import { AUCTION_MONTH, REALMS, SECT_TITLES, wageFor } from '../data/core';
 import { ITEMS } from '../data/items';
 import { GRADE_NAMES, SKILLS, SKILL_MAP } from '../data/skills';
 import { REGION_MAP, SECTS } from '../data/world';
@@ -67,6 +67,25 @@ export function refreshMarket(g: GameState) {
   }
   const ipool = ITEMS.filter(i => i.grade <= lv + 1 && i.grade < 5);
   for (let i = 0; i < 2 + lv; i++) g.market.items.push(pick(g, ipool).id);
+}
+
+export function auctionOpen(g: GameState) {
+  return g.buildings['坊市'] > 0 && Math.floor(g.turn % 36 / 3) === AUCTION_MONTH;
+}
+
+export function refreshAuction(g: GameState) {
+  const year = Math.floor(g.turn / 36) + 1;
+  if (!auctionOpen(g) || g.auction.year === year) return;
+  const rare = ITEMS.filter(i => i.grade === 5);
+  const first = rare.length ? pick(g, rare) : undefined;
+  const rest = rare.filter(i => i !== first);
+  g.auction = { year, items: first ? [first.id] : [] };
+  if (rest.length) g.auction.items.push(pick(g, rest).id);
+  log(g, '经营', '冬月拍卖会开场，珍宝限量出让。', undefined, true);
+}
+
+export function marketPrice(g: GameState, price: number) {
+  return Math.round(price * (1 - Math.min(0.3, Math.max(0, g.fame) / 100000)));
 }
 
 // ===== 江湖门派 =====
@@ -200,5 +219,5 @@ export function yearSummary(g: GameState) {
 }
 
 export function rankWage(g: GameState) {
-  return alive(g).reduce((s, d) => s + RANKS[d.rank].wage, 0);
+  return alive(g).reduce((s, d) => s + wageFor(d.rank, d.realm), 0);
 }

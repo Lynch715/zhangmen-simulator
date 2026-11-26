@@ -116,10 +116,10 @@ function applyOut(g: GameState, d: Disciple, o: EventDef['out'], danger: number)
 export function dropSkill(g: GameState, grade: number): string | null {
   let pool = SKILLS.filter(s => s.grade === grade && !g.library.includes(s.id));
   if (!pool.length) pool = SKILLS.filter(s => s.grade <= grade && !g.library.includes(s.id));
-  if (!pool.length) { g.res.silver += grade * 200; return `秘籍已全，折银${grade * 200}`; }
+  if (!pool.length) { g.res.silver += grade * 90; return `秘籍已全，折银${grade * 90}`; }
   const s = pick(g, pool);
   if (g.library.length >= libraryCap(g)) {
-    const v = grade * grade * 80; g.res.silver += v;
+    const v = grade * grade * 30; g.res.silver += v;
     return `获得《${s.name}》但藏经阁已满，转卖得银${v}`;
   }
   g.library.push(s.id);

@@ -1,6 +1,6 @@
 import { REALMS } from '../data/core';
 import { addHistory, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
-import { applyAftermath, fight, toFighter } from './combat';
+import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { dropSkill } from './expedition';
 import { pick, randInt } from './rng';
 import type { Disciple, GameState, TournamentResult } from './types';
@@ -18,7 +18,7 @@ export function runTournament(g: GameState) {
   // 各派派出 1 人（大派可派 2 人），按战力择优
   const rivals = [...g.rivals].sort((a, b) => b.power - a.power);
   for (const r of rivals) {
-    const ms = r.members.filter(m => m.alive && m.age < 45 && m.rank !== '掌门').sort((a, b) => powerScore(b) - powerScore(a));
+    const ms = r.members.filter(m => m.alive && m.age < 46 && m.rank !== '掌门').sort((a, b) => powerScore(b) - powerScore(a));
     const n = r.power >= 80 ? 2 : 1;
     for (const m of ms.slice(0, n)) if (entrants.length < 16) entrants.push({ d: m, sect: r.name, player: false });
   }
@@ -41,7 +41,8 @@ export function runTournament(g: GameState) {
     const matches: TournamentResult['rounds'][number] = [];
     for (let i = 0; i < cur.length; i += 2) {
       const a = cur[i], b = cur[i + 1];
-      const A = toFighter(a.d), B = toFighter(b.d);
+      const A = a.player ? sparringFighter(g, a.d) : toFighter(a.d);
+      const B = b.player ? sparringFighter(g, b.d) : toFighter(b.d);
       const res = fight(g, A, B, `武林大会${ROUND_NAMES[r]}：${a.d.name}（${a.sect}）vs ${b.d.name}（${b.sect}）`);
       const w = res.winner === 0 ? a : b, l = res.winner === 0 ? b : a;
       applyAftermath(a.d, A, res.hpRatio[0], false);
