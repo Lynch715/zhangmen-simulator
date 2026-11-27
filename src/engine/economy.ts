@@ -54,6 +54,7 @@ function estimateIncome(
       total[i] += v;
     });
   for (const { d, amounts } of shifts) if (d.task.kind === job) add(amounts);
+  const incomeByTurn = total.map((amount) => Math.round(amount + fixed));
   const monthlyIncome = () => total.reduce((n, amount) => n + Math.round(amount + fixed), 0);
   const income = monthlyIncome();
   let additionalWorkers: number | null = null;
@@ -73,7 +74,7 @@ function estimateIncome(
       }
     }
   }
-  return { laborIncome: income - fixed * monthLength, net: income - expense, additionalWorkers };
+  return { laborIncome: income - fixed * monthLength, net: income - expense, additionalWorkers, incomeByTurn };
 }
 
 const monthsOfStock = (stock: number, net: number) => (net < 0 ? Math.max(0, stock) / -net : Infinity);
@@ -82,10 +83,11 @@ const monthsOfStock = (stock: number, net: number) => (net < 0 ? Math.max(0, sto
 export function forecastMonth(g: GameState) {
   const members = g.disciples.filter((d) => d.alive);
   const expense = { wages: rankWage(g), maintenance: maintenance(g.buildings) };
+  const due = expense.wages + expense.maintenance;
   const market = marketOutput(g);
-  const silver = estimateIncome(g, members, '经营', market, expense.wages + expense.maintenance, (d) =>
-    tradeOutput(d, g.buildings['坊市']),
-  );
+  const silver = estimateIncome(g, members, '经营', market, due, (d) => tradeOutput(d, g.buildings['坊市']));
+  const turns = monthLength - (g.turn % monthLength);
+  const available = g.res.silver + silver.incomeByTurn.slice(0, turns).reduce((n, income) => n + income, 0);
   const fields = fieldOutput(g);
   const consumption = members.length * monthLength;
   const grain = estimateIncome(g, members, '农耕', fields, consumption, (d) => farmOutput(d, g.buildings['农田']));
@@ -95,6 +97,7 @@ export function forecastMonth(g: GameState) {
     net: silver.net,
     monthsLeft: monthsOfStock(g.res.silver, silver.net),
     additionalWorkers: silver.additionalWorkers,
+    nextPayroll: { turns, due, available, shortfall: Math.max(0, due - available) },
     grain: {
       income: { farming: grain.laborIncome, fields: fields * monthLength },
       consumption,
@@ -109,7 +112,8 @@ export function forecastUpgrade(g: GameState, id: BuildingId) {
   const level = g.buildings[id];
   const silver = g.res.silver - buildingCost(id, level).silver;
   const upgraded = { ...g, buildings: { ...g.buildings, [id]: level + 1 }, res: { ...g.res, silver } };
-  return { silver, monthsLeft: forecastMonth(upgraded).monthsLeft };
+  const { monthsLeft, nextPayroll } = forecastMonth(upgraded);
+  return { silver, monthsLeft, payrollShortfall: nextPayroll.shortfall };
 }
 
 export function buildingCost(id: BuildingId, lv: number) {

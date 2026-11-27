@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { SKILL_MAP } from '../../data/skills';
+import { SECTS } from '../../data/world';
 import { toFighter } from '../combat';
 import { newGame, recruit } from '../game';
 import { canDeclareWar, considerRaid, declareWar, demandManual, warTeam } from '../war';
@@ -10,7 +11,6 @@ function matchup() {
   recruit(g, 0);
   const rival = g.rivals.find((r) => r.id === 'xingxiu')!;
   rival.relation = -60;
-  rival.skills = [...rival.skills];
   return { g, rival };
 }
 
@@ -126,4 +126,32 @@ it('掌门在团战中阵亡后由存活的候任弟子继任', () => {
   expect(successor).toBe(heir);
   expect(successor?.loyalty).toBe(100);
   expect(g.log.some((entry) => entry.text.includes(`${heir.name}继任掌门`))).toBe(true);
+});
+
+it('战败后对手夺走的秘籍只进入当局，不改写数据表和同进程的新档', () => {
+  const opening = () => newGame('青云门', '掌门', '正', 17);
+  const baseline = structuredClone(opening());
+  const g = opening();
+  recruit(g, 0);
+  const rival = g.rivals.find((r) => r.id === 'riyue')!;
+  const template = SECTS.find((r) => r.id === rival.id)!;
+  const initialSkills = [...template.skills];
+  rival.relation = -60;
+  for (const d of g.disciples) {
+    d.realm = 0;
+    d.skills = [];
+  }
+  for (const d of rival.members) {
+    d.realm = 6;
+    d.skills = [{ id: 'dugu', level: 9, progress: 0 }];
+  }
+  declareWar(g, rival.id);
+  const { won, lootSkill } = g.wars[0];
+  expect(won).toBe(false);
+  expect(lootSkill).toBeDefined();
+  expect(initialSkills).not.toContain(lootSkill);
+  expect(rival.skills).toContain(lootSkill);
+  expect(g.library).not.toContain(lootSkill);
+  expect(template.skills).toEqual(initialSkills);
+  expect(opening()).toEqual(baseline);
 });

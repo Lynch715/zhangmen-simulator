@@ -166,6 +166,11 @@ export default function App() {
             <b>
               {g.res.silver} <MonthlyChange net={forecast.net} />
             </b>
+            {forecast.nextPayroll.shortfall > 0 && (
+              <small className="red" title="下次发薪与维护预计缺口">
+                发薪差 {forecast.nextPayroll.shortfall} 两
+              </small>
+            )}
           </span>
           <span className="stat">
             粮食

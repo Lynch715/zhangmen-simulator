@@ -3,7 +3,7 @@ import { farmOutput, fieldOutput, maintenance, marketOutput, rankWage, restInjur
 import { ITEMS, ITEM_MAP } from '../data/items';
 import { SKILL_MAP } from '../data/skills';
 import { REGION_MAP } from '../data/world';
-import { addHistory, cultivateRate, learnRate, mainNeigong, maxNeili, traitMod, turnLabel } from './disciple';
+import { addHistory, canLearn, cultivateRate, learnRate, mainNeigong, maxNeili, traitMod, turnLabel } from './disciple';
 import { die, expeditionTurn, levelUps } from './expedition';
 import { decisionActor, decisionStep, expireDecisions, offerSectEvent } from './decisions';
 import { finishRetreat, retreatTurn } from './leadership';
@@ -82,7 +82,7 @@ export function advanceTurn(g: GameState) {
         d.cultivation += r;
         d.neili = Math.min(maxNeili(d), d.neili + Math.round(maxNeili(d) * 0.15));
         const ng = mainNeigong(d);
-        if (ng && ng.level < SKILL_MAP[ng.id].maxLevel) {
+        if (ng && !canLearn(d, SKILL_MAP[ng.id])) {
           ng.progress += learnRate(g, d, SKILL_MAP[ng.id]) * 0.3;
           levelUps(g, d);
         }
@@ -94,15 +94,16 @@ export function advanceTurn(g: GameState) {
           d.cultivation += 3;
           break;
         }
+        const blocked = canLearn(d, def);
+        if (blocked) {
+          d.task = { kind: '修炼' };
+          log(g, '研习', `${d.name}停止研习《${def.name}》（${blocked}），改为修炼。`);
+          break;
+        }
         let s = d.skills.find((x) => x.id === def.id);
         if (!s) {
           s = { id: def.id, level: 0, progress: 0 };
           d.skills.push(s);
-        }
-        if (s.level >= def.maxLevel) {
-          d.task = { kind: '修炼' };
-          log(g, '研习', `${d.name}的《${def.name}》已练至顶层，改为修炼。`);
-          break;
         }
         const t = teach[def.id];
         trained.add(d.id);

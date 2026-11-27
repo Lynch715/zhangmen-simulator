@@ -53,10 +53,35 @@ it('收支预警给出可执行的增派人数，并保留另一项生产差事'
 it('建筑预估按升级后的产出与维护计算，未实际扣款', () => {
   const g = start();
   g.res.silver = 260;
-  expect(forecastUpgrade(g, '坊市')).toEqual({ silver: 10, monthsLeft: Infinity });
-  expect(forecastUpgrade(g, '护山大阵')).toEqual({ silver: -60, monthsLeft: 0 });
+  expect(forecastUpgrade(g, '坊市')).toEqual({ silver: 10, monthsLeft: Infinity, payrollShortfall: 0 });
+  expect(forecastUpgrade(g, '护山大阵')).toMatchObject({ silver: -60, monthsLeft: 0 });
   expect(g.buildings['坊市']).toBe(0);
   expect(g.res.silver).toBe(260);
+});
+
+it('月度盈余时仍检出月底现金缺口，只计发薪前能到账的收入', () => {
+  const g = start();
+  g.buildings['坊市'] = 1;
+  g.turn = 2;
+  g.res.silver = 0;
+  const { net, nextPayroll } = forecastMonth(g);
+  expect(net).toBe(8);
+  expect(nextPayroll).toEqual({ turns: 1, due: 40, available: 16, shortfall: 24 });
+  const short = structuredClone(g);
+  advanceTurn(short);
+  expect(short.log.some((entry) => entry.text.startsWith('银两不足，无法发放月钱'))).toBe(true);
+
+  g.res.silver += nextPayroll.shortfall;
+  expect(forecastMonth(g).nextPayroll.shortfall).toBe(0);
+  advanceTurn(g);
+  expect(g.log.some((entry) => entry.text === '发放月钱 15 两，建筑维护 25 两。')).toBe(true);
+});
+
+it('升级后月度为正但下次发薪有缺口时给出预警金额', () => {
+  const g = start();
+  g.turn = 2;
+  g.res.silver = 250;
+  expect(forecastUpgrade(g, '坊市')).toEqual({ silver: 0, monthsLeft: Infinity, payrollShortfall: 24 });
 });
 
 it('连续欠薪和断粮各只记一次大事，恢复供应后重新计为大事', () => {

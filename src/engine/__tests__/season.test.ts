@@ -122,7 +122,6 @@ it('闭关删去一名候选出战者，剩余五人时团战名单也排除该�
   leader.realm = 4;
   recruit(g, 0);
   const rival = g.rivals.find((r) => r.id === 'xingxiu')!;
-  rival.skills = [...rival.skills];
   rival.relation = -60;
   startRetreat(g);
   expect(canDeclareWar(g, rival)).toBe('双方须各有五人可迎战');

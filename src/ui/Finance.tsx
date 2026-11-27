@@ -1,4 +1,4 @@
-import { forecastMonth } from '../engine/economy';
+import { forecastMonth, type forecastUpgrade } from '../engine/economy';
 import { useGame } from './context';
 
 function monthsLabel(months: number) {
@@ -45,7 +45,7 @@ function ReserveWarning({
 
 export function Finance() {
   const { g } = useGame();
-  const { income, expense, net, monthsLeft, additionalWorkers, grain } = forecastMonth(g);
+  const { income, expense, net, monthsLeft, additionalWorkers, nextPayroll, grain } = forecastMonth(g);
   return (
     <section className="card finance" aria-labelledby="finance-heading">
       <h3 id="finance-heading">本月收支</h3>
@@ -64,9 +64,18 @@ export function Finance() {
             <dd>{expense.maintenance} 两</dd>
             <dt>每月净额</dt>
             <dd className={netColor(net)}>{signed(net)} 两</dd>
-            <dt>库存可支撑</dt>
+            <dt>按月净额可支撑</dt>
             <dd>{monthsLabel(monthsLeft)}</dd>
+            <dt>下次发薪与维护</dt>
+            <dd>
+              {nextPayroll.turns} 旬后，需 {nextPayroll.due} 两
+            </dd>
           </dl>
+          {nextPayroll.shortfall > 0 && (
+            <p className="red">
+              下次发薪与维护预计缺 {nextPayroll.shortfall} 两，届时可用 {nextPayroll.available} 两。
+            </p>
+          )}
           <ReserveWarning resource="银两" job="经营" months={monthsLeft} additionalWorkers={additionalWorkers} />
         </div>
         <div>
@@ -95,11 +104,16 @@ export function Finance() {
   );
 }
 
-export function UpgradeReserve({ silver, monthsLeft }: { silver: number; monthsLeft: number }) {
+export function UpgradeReserve({ silver, monthsLeft, payrollShortfall }: ReturnType<typeof forecastUpgrade>) {
   return (
-    <div className={monthsLeft < 2 ? 'red' : 'dim'}>
-      升级后余银 {silver} 两／
-      {Number.isFinite(monthsLeft) ? `可支撑 ${monthsLabel(monthsLeft)}` : monthsLabel(monthsLeft)}
-    </div>
+    <>
+      <div className={monthsLeft < 2 ? 'red' : 'dim'}>
+        升级后余银 {silver} 两／
+        {Number.isFinite(monthsLeft) ? `可支撑 ${monthsLabel(monthsLeft)}` : monthsLabel(monthsLeft)}
+      </div>
+      {silver >= 0 && payrollShortfall > 0 && (
+        <div className="red">升级后下次发薪与维护预计缺 {payrollShortfall} 两。</div>
+      )}
+    </>
   );
 }

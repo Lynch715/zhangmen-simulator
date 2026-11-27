@@ -118,7 +118,14 @@ export function genRival(g: GameState, def: (typeof SECTS)[number]): RivalSect {
     d.rank = i === 0 ? '掌门' : i < 3 ? '长老' : '内门';
     members.push(d);
   }
-  return { ...def, members, relation: def.align === '邪' ? -10 : 5, allied: false, cooldown: 0 };
+  return {
+    ...def,
+    skills: [...def.skills],
+    members,
+    relation: def.align === '邪' ? -10 : 5,
+    allied: false,
+    cooldown: 0,
+  };
 }
 
 export function sectPower(members: Disciple[]) {
@@ -280,7 +287,7 @@ export function gradeLabel(id: string) {
 }
 
 export function yearSummary(g: GameState) {
-  const hr = heroRanking(g, 10);
+  const hr = heroRanking(g);
   const sr = sectRanking(g);
   const mine = sr.findIndex((s) => s.player) + 1;
   const members = alive(g);
@@ -301,8 +308,11 @@ export function yearSummary(g: GameState) {
     [
       '【门派排行】',
       ...sr.map((s, i) => `${i + 1}. ${s.name}（${s.align}）实力${s.power} 声望${s.fame}`),
-      '【高手榜前十】',
-      ...hr.map((h, i) => `${i + 1}. ${h.d.name}（${h.sect}·${REALMS[h.d.realm].name}）战力${h.power}`),
+      '【高手榜前二十】',
+      ...hr.map(
+        (h, i) =>
+          `${i + 1}. ${h.d.name}（${h.sect}·${REALMS[h.d.realm].name}）战力${h.power} 名望${h.d.fame} 战绩${h.d.wins}胜${h.d.losses}负`,
+      ),
     ],
     true,
   );

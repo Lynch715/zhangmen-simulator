@@ -397,7 +397,7 @@ export function Buildings() {
                     </span>
                     <span className="sp" />
                     <button
-                      className={upgrade.monthsLeft < 2 ? 'warning' : undefined}
+                      className={upgrade.monthsLeft < 2 || upgrade.payrollShortfall > 0 ? 'warning' : undefined}
                       disabled={g.res.silver < c.silver || g.res.iron < c.iron}
                       onClick={() => act((g) => upgradeBuilding(g, id))}
                     >
@@ -726,7 +726,7 @@ export function Jianghu() {
         </div>
         <div>
           <h3>高手榜</h3>
-          <div className="card">
+          <div className="card" style={{ overflowX: 'auto' }}>
             <table>
               <thead>
                 <tr>
@@ -735,6 +735,8 @@ export function Jianghu() {
                   <th>门派</th>
                   <th>境界</th>
                   <th>战力</th>
+                  <th>名望</th>
+                  <th>战绩</th>
                   <th>年龄</th>
                 </tr>
               </thead>
@@ -748,6 +750,10 @@ export function Jianghu() {
                       <Realm r={h.d.realm} />
                     </td>
                     <td>{h.power}</td>
+                    <td>{h.d.fame}</td>
+                    <td>
+                      {h.d.wins} 胜 {h.d.losses} 负
+                    </td>
                     <td>{h.d.age}</td>
                   </tr>
                 ))}
