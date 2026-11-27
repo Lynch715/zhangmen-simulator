@@ -690,7 +690,7 @@ export function Jianghu() {
           </table>
         </div>
         <p className="faint">
-          关系 ≥60 可结盟；盟友可求取武学抄本。拜山切磋每派间隔 6 旬。宣战须关系 ≤ -60
+          关系 ≥60 可结盟，对方也可能来书邀请。盟友可求取武学抄本。拜山切磋每派间隔 6 旬。宣战须关系 ≤ -60
           且两边各有五人可出战。正邪对立的门派关系会逐月恶化。
         </p>
       </div>
@@ -779,7 +779,7 @@ export function Tournament() {
       <p className="dim">
         每年{MONTHS[Math.floor(BALANCE.tournamentTurn / 3)]}
         {XUN[BALANCE.tournamentTurn % 3]}于洛阳举行，十六人单败淘汰。本派最多派 2 人（须在山、未闭关、伤势 &lt;
-        80）。冠军：声望+800 银+1200 并获赠精妙秘籍。
+        80）。有合格代表的门派优先各得一席，余位由大派第二名和江湖散人补足。冠军获 800 声望、1200 两和精妙秘籍。
       </p>
       <div className="card row">
         <span>报名：</span>
@@ -868,6 +868,7 @@ const KINDS: LogKind[] = [
   '人事',
   '战事',
   '奇遇',
+  '旬报',
 ];
 export function Log() {
   const { g } = useGame();
@@ -1031,6 +1032,7 @@ export function Decisions() {
       {g.decisions.map((p) => {
         const step = decisionStep(p);
         const actor = decisionActor(g, p);
+        const rival = p.kind === '外交' ? g.rivals.find((r) => r.id === p.rivalId) : undefined;
         const why = decisionBlock(g, p);
         if (!step) return null;
         return (
@@ -1038,7 +1040,7 @@ export function Decisions() {
             <div className="row">
               <strong className="gold">{step.title}</strong>
               <span>
-                {p.kind} · {actor?.name}
+                {p.kind} · {rival?.name ?? actor?.name}
               </span>
               <span className="sp" />
               <span className="dim">余 {Math.max(0, p.expires - g.turn)} 旬</span>

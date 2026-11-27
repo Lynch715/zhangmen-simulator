@@ -3,6 +3,7 @@ import { ITEMS } from '../data/items';
 import { GRADE_NAMES, SKILLS, SKILL_MAP } from '../data/skills';
 import { REGION_MAP, SECTS } from '../data/world';
 import { aptitudeScore, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
+import { offerAllianceInvitation } from './decisions';
 import { chance, clamp, pick, rand, randInt, weighted } from './rng';
 import { considerRaid } from './war';
 import type { Alignment, Candidate, Disciple, GameState, LogEntry, RivalSect } from './types';
@@ -125,6 +126,7 @@ export function genRival(g: GameState, def: (typeof SECTS)[number]): RivalSect {
     relation: def.align === '邪' ? -10 : 5,
     allied: false,
     cooldown: 0,
+    invitationUntil: 0,
   };
 }
 
@@ -171,7 +173,7 @@ function worldEvent(g: GameState) {
   const roll = rand(g);
   const r = pick(g, g.rivals);
   if (roll >= 0.8) {
-    considerRaid(g, r);
+    if (!offerAllianceInvitation(g, r)) considerRaid(g, r);
     return;
   }
   if (roll < 0.35) {

@@ -1,14 +1,15 @@
 import { QUESTS, SECT_EVENTS } from '../data/quests';
-import type { DecisionOutcome, EventCondition } from '../data/quests';
+import type { DecisionOutcome } from '../data/quests';
 import { SKILL_MAP } from '../data/skills';
 import { ATTR_NAMES } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { REGION_MAP } from '../data/world';
 import { addHistory } from './disciple';
+import { allianceBlock, formAlliance } from './diplomacy';
 import { applyOut, die } from './expedition';
 import { chance, clamp, weighted } from './rng';
-import type { AttrKey, Disciple, GameState, PendingDecision } from './types';
-import { alive, leader, libraryCap, log } from './world';
+import type { AttrKey, Disciple, EventCondition, GameState, PendingDecision, RivalSect } from './types';
+import { alive, leader, libraryCap, log, playerAlign } from './world';
 
 export function decisionStep(p: PendingDecision) {
   return p.kind === '奇遇'
@@ -17,12 +18,13 @@ export function decisionStep(p: PendingDecision) {
 }
 
 export function decisionActor(g: GameState, p: PendingDecision) {
-  return p.kind === '山门' ? leader(g) : alive(g).find((d) => d.id === p.discipleId);
+  return p.kind === '奇遇' ? alive(g).find((d) => d.id === p.discipleId) : leader(g);
 }
 
-function unmet(g: GameState, d: Disciple, req?: EventCondition, region?: string) {
+export function unmetCondition(g: GameState, d: Disciple, req?: EventCondition, region?: string) {
   if (!req) return '';
   if (req.region && req.region !== region) return `须在${REGION_MAP[req.region].name}历练`;
+  if (req.alignments && !req.alignments.includes(playerAlign(g))) return `门风须为${req.alignments.join('或')}`;
   if (req.realm !== undefined && d.realm < req.realm) return '境界不足';
   if (req.item && !(g.items[req.item] > 0)) return `须持有${ITEM_MAP[req.item].name}`;
   for (const [attr, limit] of Object.entries(req.attrs ?? {})) {
@@ -36,7 +38,11 @@ export function decisionBlock(g: GameState, p: PendingDecision) {
   const step = decisionStep(p),
     d = decisionActor(g, p);
   if (!step || !d?.alive || g.turn >= p.expires) return '此事已经结束';
-  return unmet(g, d, step.req, p.region);
+  if (p.kind === '外交') {
+    const blocked = allianceBlock(g.rivals.find((r) => r.id === p.rivalId));
+    if (blocked) return blocked;
+  }
+  return unmetCondition(g, d, step.req, p.region);
 }
 
 export function offerQuest(g: GameState, d: Disciple, region: string) {
@@ -46,7 +52,7 @@ export function offerQuest(g: GameState, d: Disciple, region: string) {
       q.steps.length &&
       !g.completedQuests.includes(q.id) &&
       !g.decisions.some((p) => p.eventId === q.id) &&
-      !unmet(g, d, q.steps[0].req, region),
+      !unmetCondition(g, d, q.steps[0].req, region),
   );
   if (!pool.length || !chance(g, 0.022)) return false;
   const q = weighted(g, pool, (x) => x.weight);
@@ -65,16 +71,38 @@ export function offerQuest(g: GameState, d: Disciple, region: string) {
 }
 
 export function offerSectEvent(g: GameState, annual: boolean) {
-  const pool = SECT_EVENTS.filter((e) => Boolean(e.annual) === annual && !g.decisions.some((p) => p.eventId === e.id));
+  const pool = SECT_EVENTS.filter(
+    (e) => !e.trigger && Boolean(e.annual) === annual && !g.decisions.some((p) => p.eventId === e.id),
+  );
   if (!pool.length || !chance(g, annual ? 0.7 : 0.12)) return;
   const e = weighted(g, pool, (x) => x.weight);
   g.decisions.push({ id: g.nextId++, kind: '山门', eventId: e.id, step: 0, expires: g.turn + 7 });
   log(g, '奇遇', `山门事务「${e.title}」待掌门定夺。`, [e.text], true);
 }
 
+export function offerAllianceInvitation(g: GameState, rival: RivalSect) {
+  const actor = leader(g);
+  if (g.gameOver || !actor?.alive || allianceBlock(rival) || g.turn < (rival.invitationUntil ?? 0)) return false;
+  if (g.decisions.some((p) => p.kind === '外交' && p.rivalId === rival.id)) return false;
+  const event = SECT_EVENTS.find((e) => e.trigger === 'alliance');
+  if (!event || unmetCondition(g, actor, event.req)) return false;
+  g.decisions.push({
+    id: g.nextId++,
+    kind: '外交',
+    eventId: event.id,
+    step: 0,
+    expires: g.turn + 7,
+    rivalId: rival.id,
+  });
+  rival.invitationUntil = g.turn + 36;
+  log(g, '江湖', `${rival.name}来书邀本派结盟，可在「奇遇与门务」答复。`, undefined, true);
+  return true;
+}
+
 export function expireDecisions(g: GameState) {
   g.decisions = g.decisions.filter((p) => {
-    if (g.turn < p.expires && decisionActor(g, p)?.alive) return true;
+    const canAnswer = p.kind !== '外交' || !allianceBlock(g.rivals.find((r) => r.id === p.rivalId));
+    if (g.turn < p.expires && decisionActor(g, p)?.alive && canAnswer) return true;
     log(g, '奇遇', `「${decisionStep(p)?.title ?? p.eventId}」已过时机。`);
     return false;
   });
@@ -115,6 +143,15 @@ export function chooseDecision(g: GameState, id: number, optionIndex: number) {
   const step = decisionStep(p)!;
   const option = step.options[optionIndex];
   if (!option) return '×无此选项';
+  if (p.kind === '外交') {
+    const rival = g.rivals.find((r) => r.id === p.rivalId)!;
+    if (option.out.alliance === true) return formAlliance(g, rival);
+    if (option.out.alliance !== false) return '×无此外交选项';
+    g.decisions = g.decisions.filter((event) => event !== p);
+    const text = `已婉拒${rival.name}的结盟来书。`;
+    log(g, '江湖', text, [option.text]);
+    return text;
+  }
   const d = decisionActor(g, p)!;
   const changes = resolveOutcome(g, d, option.out);
   if (option.out.deathRisk && chance(g, option.out.deathRisk)) {

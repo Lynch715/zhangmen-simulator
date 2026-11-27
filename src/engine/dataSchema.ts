@@ -1,4 +1,5 @@
 import type { GameData } from './gameData';
+import type { EventCondition } from './types';
 
 type Check = (value: unknown, path: string) => void;
 type Fields = Record<string, Check>;
@@ -90,6 +91,15 @@ const align = oneOf(['正', '中', '邪']);
 const skillType = oneOf(['内功', '拳掌', '剑法', '刀法', '棍法', '腿法', '指法', '轻功', '暗器']);
 const range = list(int(-100000, 100000), 2, 2);
 const attrRequirements = forKeys(keys, optional(int(1, 100)));
+const eventCondition = optional(
+  object({
+    region: optional(id),
+    alignments: optional(list(align, 1, 3)),
+    attrs: optional(attrRequirements),
+    realm: optional(realm),
+    item: optional(id),
+  }),
+);
 
 const effectFields = {
   ...fromKeys(['fame', 'silver', 'herbs', 'iron', 'grain', 'injury', 'cultivation', 'mood', 'learn'], optional(range)),
@@ -102,9 +112,7 @@ const effectFields = {
 const decision = {
   title: str,
   text: str,
-  req: optional(
-    object({ region: optional(id), attrs: optional(attrRequirements), realm: optional(realm), item: optional(id) }),
-  ),
+  req: eventCondition,
   options: list(
     object({
       label: str,
@@ -116,6 +124,7 @@ const decision = {
         deathRisk: optional(number(0, 1)),
         grainPriceMonths: optional(int(1, 12)),
         sectInjury: optional(int(1, 100)),
+        alliance: optional(bool),
       }),
     }),
     2,
@@ -251,6 +260,7 @@ const schema = object({
         name: str,
         weight: number(0.001, 100000),
         minDanger: optional(grade),
+        req: eventCondition,
         lucky: optional(bool),
         combat: optional(bool),
         text: str,
@@ -298,7 +308,16 @@ const schema = object({
       object({ id, weight: number(0.001, 100000), expires: int(1, 36), steps: list(object(decision), 3, 5) }),
       1,
     ),
-    SECT_EVENTS: list(object({ id, weight: number(0.001, 100000), annual: optional(bool), ...decision }), 1),
+    SECT_EVENTS: list(
+      object({
+        id,
+        weight: number(0.001, 100000),
+        annual: optional(bool),
+        trigger: optional(oneOf(['alliance'])),
+        ...decision,
+      }),
+      1,
+    ),
   }),
 });
 
@@ -368,22 +387,46 @@ export function validateGameData(input: unknown): asserts input is GameData {
     for (const id of e.skills) reference(knownSkill, id, `names.ENEMIES.${e.name}.skills`);
   for (const e of world.EVENTS) {
     if (e.combat && (!e.win || !e.lose)) invalid(`world.EVENTS.${e.id}`, '战斗事件须提供胜负文案');
+    validateRequirement(e.req, `world.EVENTS.${e.id}.req`);
     for (const id of [...(e.out.item ?? []), ...(e.loseOut?.item ?? [])])
       reference(knownItem, id, `world.EVENTS.${e.id}.item`);
   }
 
   for (const q of data.quests.QUESTS) validateSteps(q.id, q.steps, false);
-  for (const e of data.quests.SECT_EVENTS) validateSteps(e.id, [e], true);
+  const invitations = data.quests.SECT_EVENTS.filter((e) => e.trigger === 'alliance');
+  if (invitations.length > 1) invalid('quests.SECT_EVENTS', '只能定义一条结盟邀请');
+  for (const e of data.quests.SECT_EVENTS) {
+    const isInvitation = e.trigger === 'alliance';
+    if (
+      isInvitation &&
+      (e.options.length !== 2 ||
+        !e.options.some((option) => option.out.alliance === true) ||
+        !e.options.some((option) => option.out.alliance === false) ||
+        e.options.some((option) => Object.keys(option.out).length !== 1))
+    )
+      invalid(`quests.SECT_EVENTS.${e.id}.options`, '结盟邀请须包含各一个接受和拒绝选项');
+    validateSteps(e.id, [e], true, isInvitation);
+  }
 
-  function validateSteps(id: string, steps: GameData['quests']['QUESTS'][number]['steps'], sectEvent: boolean) {
+  function validateRequirement(req: EventCondition | undefined, path: string) {
+    if (req?.region) reference(knownRegion, req.region, path + '.region');
+    if (req?.item) reference(knownItem, req.item, path + '.item');
+  }
+
+  function validateSteps(
+    id: string,
+    steps: GameData['quests']['QUESTS'][number]['steps'],
+    sectEvent: boolean,
+    isInvitation = false,
+  ) {
     steps.forEach((step, i) => {
       const path = `quests.${id}.steps[${i}]`;
-      if (step.req?.region) reference(knownRegion, step.req.region, path + '.req.region');
-      if (step.req?.item) reference(knownItem, step.req.item, path + '.req.item');
+      validateRequirement(step.req, path + '.req');
       step.options.forEach((o, j) => {
         const optionPath = `${path}.options[${j}]`;
         if (o.next !== undefined && (sectEvent || o.next <= i || o.next >= steps.length))
           invalid(optionPath + '.next', '须指向后续现有步骤');
+        if (o.out.alliance !== undefined && !isInvitation) invalid(optionPath + '.out.alliance', '仅用于结盟邀请');
         if (o.out.manual) reference(knownSkill, o.out.manual, optionPath + '.out.manual');
         for (const item of o.out.item ?? []) reference(knownItem, item, optionPath + '.out.item');
       });

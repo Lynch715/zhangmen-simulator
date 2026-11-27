@@ -30,6 +30,15 @@ function logShortage(g: GameState, previousTurn: number, prefix: string, text: s
   log(g, '经营', text, undefined, !ongoing);
 }
 
+function appendChanges(report: string[], subject: string, changes: [string, number][]) {
+  const parts: string[] = [];
+  for (const [label, difference] of changes) {
+    const amount = Math.round(difference * 100) / 100;
+    if (amount) parts.push(`${label} ${amount > 0 ? '+' : ''}${amount}`);
+  }
+  if (parts.length) report.push(`${subject} · ${parts.join('，')}`);
+}
+
 /** 推进至多十二旬。返回是否因待决事件暂停。 */
 export function advanceSeason(g: GameState) {
   const shouldPause = () =>
@@ -47,6 +56,7 @@ export function advanceTurn(g: GameState) {
   const ds = alive(g);
   const trained = new Set<string>();
   const prod = { grain: 0, silver: 0, herbs: 0, iron: 0 };
+  const report: string[] = [];
 
   // —— 传功加成：skillId -> 最高加成
   const teach: Record<string, { bonus: number; level: number; id: string }> = {};
@@ -75,6 +85,10 @@ export function advanceTurn(g: GameState) {
     }
 
     const labor = 1 + traitMod(d, 'labor');
+    const { cultivation, neili, stamina, injury, mood } = d;
+    const skillId = kind === '研习' ? d.task.skillId : kind === '修炼' ? d.mainNeigong : undefined;
+    const learned = skillId ? d.skills.find((s) => s.id === skillId) : undefined;
+    const skillPoints = learned ? learned.level * 100 + learned.progress : 0;
     switch (kind) {
       case '修炼': {
         trained.add(d.id);
@@ -155,6 +169,21 @@ export function advanceTurn(g: GameState) {
     }
     d.stamina = clamp(d.stamina + TASKS[kind].stamina + (kind === '休养' ? 0 : 3), 0, 100);
     d.injury = clamp(d.injury - 2, 0, 100);
+    const changes: [string, number][] = [
+      ['修为', d.cultivation - cultivation],
+      ['内力', d.neili - neili],
+      ['体力', d.stamina - stamina],
+      ['伤势', d.injury - injury],
+      ['心情', d.mood - mood],
+    ];
+    const trainedSkill = skillId ? d.skills.find((s) => s.id === skillId) : undefined;
+    if (trainedSkill) {
+      changes.push([
+        `《${SKILL_MAP[trainedSkill.id].name}》进度`,
+        trainedSkill.level * 100 + trainedSkill.progress - skillPoints,
+      ]);
+    }
+    appendChanges(report, `${d.name} · ${kind}`, changes);
   }
 
   rivalTraining(g, trained);
@@ -163,13 +192,20 @@ export function advanceTurn(g: GameState) {
   for (const d of alive(g)) tryBreakthrough(g, d);
 
   // —— 建筑产出
-  prod.grain += fieldOutput(g);
-  prod.silver += marketOutput(g);
-  prod.herbs += g.buildings['药圃'] * 3;
-  for (const k of Object.keys(prod) as (keyof typeof prod)[]) g.res[k] += Math.round(prod[k]);
+  const fixed = { grain: fieldOutput(g), silver: marketOutput(g), herbs: g.buildings['药圃'] * 3, iron: 0 };
+  const resources = { grain: '粮食', silver: '银两', herbs: '药材', iron: '精铁' } as const;
+  for (const k of Object.keys(prod) as (keyof typeof prod)[]) {
+    const output = Math.round(prod[k] + fixed[k]);
+    g.res[k] += output;
+    if (output)
+      report.push(
+        `${resources[k]}产出 ${output > 0 ? '+' : ''}${output}（差事 ${output - fixed[k]}，建筑 ${fixed[k]}）`,
+      );
+  }
 
   // —— 口粮
   const eat = alive(g).length;
+  report.push(`口粮消耗 ${Math.max(0, Math.min(eat, g.res.grain))}／应耗 ${eat}`);
   g.res.grain -= eat;
   const starving = g.res.grain < 0;
   if (starving) {
@@ -198,6 +234,14 @@ export function advanceTurn(g: GameState) {
   // —— 心情与忠诚
   const ld = alive(g).find((x) => x.rank === '掌门');
   for (const d of alive(g)) {
+    const { mood, loyalty } = d;
+    const reasons = [
+      starving ? '缺粮' : '',
+      unpaid && d.rank !== '掌门' ? '欠薪' : '',
+      d.stamina < 20 ? '疲惫' : '',
+      d.injury > 50 ? '伤重' : '',
+    ].filter(Boolean);
+    const status = `${d.name} · 日常状态${reasons.length ? '（' + reasons.join('、') + '）' : ''}`;
     d.mood = clamp(
       d.mood +
         (60 - d.mood) * 0.05 +
@@ -210,6 +254,7 @@ export function advanceTurn(g: GameState) {
     );
     if (d.rank === '掌门') {
       d.loyalty = 100;
+      appendChanges(report, status, [['心情', d.mood - mood]]);
       continue;
     }
     // 忠诚向「目标值」缓慢靠拢：心情、身份、门风、掌门威望、性格共同决定
@@ -224,6 +269,10 @@ export function advanceTurn(g: GameState) {
     if (unpaid) dl -= 6 * (1 + traitMod(d, 'wageSensitive'));
     if (starving) dl -= 2;
     d.loyalty = clamp(d.loyalty + dl, 0, 100);
+    appendChanges(report, status, [
+      ['心情', d.mood - mood],
+      ['忠诚', d.loyalty - loyalty],
+    ]);
     if (d.loyalty < 15 && !d.expedition && chance(g, 0.12)) {
       log(g, '人事', `${d.name}对门派心灰意冷，留书出走！`, undefined, true);
       d.alive = false;
@@ -234,6 +283,7 @@ export function advanceTurn(g: GameState) {
       g.stats.deserted++;
     }
   }
+  log(g, '旬报', '本旬差事与收支已结算。', report);
 
   // —— 月度世界
   if (xun === 2) {

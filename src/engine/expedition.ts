@@ -5,19 +5,29 @@ import { SKILLS, SKILL_MAP } from '../data/skills';
 import { EVENTS, REGION_MAP, type EventDef } from '../data/world';
 import { addHistory, genDisciple, maxNeili, traitMod } from './disciple';
 import { applyAftermath, fight, toFighter } from './combat';
-import { offerQuest } from './decisions';
+import { offerQuest, unmetCondition } from './decisions';
 import { detachRelations, expeditionFriend } from './relations';
 import { chance, clamp, pick, rand, randInt, randRange, weighted } from './rng';
 import type { Disciple, GameState } from './types';
 import { capacity, gradeLabel, libraryCap, log, makeCandidate, alive } from './world';
 
+export function eligibleExpeditionEvents(g: GameState, d: Disciple, regionId: string) {
+  const region = REGION_MAP[regionId];
+  return EVENTS.filter((e) => (e.minDanger ?? 1) <= region.danger && !unmetCondition(g, d, e.req, regionId));
+}
+
 export function expeditionTurn(g: GameState, d: Disciple) {
   const exp = d.expedition!;
   const region = REGION_MAP[exp.regionId];
   const luck = 1 + d.attrs.fuyuan / 100 + traitMod(d, 'luckEvent');
-  const pool = EVENTS.filter((e) => (e.minDanger ?? 1) <= region.danger);
-  const ev = weighted(g, pool, (e) => e.weight * (region.bias[e.id] ?? 1) * (e.lucky ? luck : 1));
-  if (!offerQuest(g, d, region.id)) resolveEvent(g, d, ev, region.danger, region.name);
+  const pool = eligibleExpeditionEvents(g, d, region.id);
+  const ev = pool.length
+    ? weighted(g, pool, (e) => e.weight * (region.bias[e.id] ?? 1) * (e.lucky ? luck : 1))
+    : undefined;
+  if (!offerQuest(g, d, region.id)) {
+    if (ev) resolveEvent(g, d, ev, region.danger, region.name);
+    else log(g, '历练', `${d.name}经过${region.name}，一路无事。`);
+  }
   exp.remaining--;
   if (d.alive && exp.remaining <= 0) {
     // 特产

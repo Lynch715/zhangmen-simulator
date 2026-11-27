@@ -5,6 +5,7 @@ import { GRADE_PRICE, SKILL_MAP } from '../data/skills';
 import { SECTS } from '../data/world';
 import { addHistory, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
+import { formAlliance } from './diplomacy';
 import { detachRelations } from './relations';
 import { clamp, randInt } from './rng';
 import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
@@ -24,7 +25,7 @@ import {
   trimLogDetails,
 } from './world';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export const ORIGINS: Record<
   Alignment,
@@ -269,17 +270,15 @@ export function gift(g: GameState, rid: string) {
   return `关系 +${v}`;
 }
 export function ally(g: GameState, rid: string) {
-  const r = g.rivals.find((x) => x.id === rid)!;
+  const r = g.rivals.find((x) => x.id === rid);
+  if (!r) return fail('无此门派');
   if (r.allied) {
     r.allied = false;
     r.relation -= 20;
     log(g, '江湖', `与${r.name}解除盟约。`);
     return '已解盟';
   }
-  if (r.relation < 60) return fail('关系需达到 60');
-  r.allied = true;
-  log(g, '江湖', `与${r.name}缔结盟约！`, undefined, true);
-  return `与${r.name}结盟`;
+  return formAlliance(g, r);
 }
 
 /** 拜山切磋：派出弟子与对方同境界成员比试 */
@@ -428,6 +427,10 @@ export function migrateSave(raw: unknown): GameState | null {
   if (g.version === 5) {
     g.pauseOnSeasonDecision = true;
     g.version = 6;
+  }
+  if (g.version === 6) {
+    for (const rival of g.rivals) rival.invitationUntil ??= 0;
+    g.version = 7;
   }
   return g;
 }

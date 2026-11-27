@@ -1,17 +1,12 @@
-import type { Attrs } from '../engine/types';
+import type { EventCondition } from '../engine/types';
 import type { EventDef } from './world';
 
-export interface EventCondition {
-  region?: string;
-  attrs?: Partial<Attrs>;
-  realm?: number;
-  item?: string;
-}
 export type DecisionOutcome = EventDef['out'] & {
   manual?: string;
   deathRisk?: number;
   grainPriceMonths?: number;
   sectInjury?: number;
+  alliance?: boolean;
 };
 export interface DecisionOption {
   label: string;
@@ -35,6 +30,7 @@ export interface SectEventDef extends DecisionStep {
   id: string;
   weight: number;
   annual?: boolean;
+  trigger?: 'alliance';
 }
 
 export const QUESTS: QuestDef[] = [
@@ -236,6 +232,17 @@ export const QUESTS: QuestDef[] = [
 ];
 
 export const SECT_EVENTS: SectEventDef[] = [
+  {
+    id: 'alliance-letter',
+    title: '结盟来书',
+    text: '来使转达掌门之意，希望与本派互立盟约。',
+    weight: 1,
+    trigger: 'alliance',
+    options: [
+      { label: '接受盟约', text: '两派交换信物，正式结盟。', out: { alliance: true } },
+      { label: '婉拒来使', text: '以礼相送，双方关系照旧。', out: { alliance: false } },
+    ],
+  },
   {
     id: 'famine',
     title: '山下灾荒',

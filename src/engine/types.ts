@@ -7,6 +7,14 @@ export type Attrs = Record<AttrKey, number>;
 export type SkillType = '内功' | '拳掌' | '剑法' | '刀法' | '棍法' | '腿法' | '指法' | '轻功' | '暗器';
 export type Alignment = '正' | '中' | '邪';
 
+export interface EventCondition {
+  region?: string;
+  alignments?: Alignment[];
+  attrs?: Partial<Attrs>;
+  realm?: number;
+  item?: string;
+}
+
 export interface SkillDef {
   id: string;
   name: string;
@@ -112,6 +120,7 @@ export interface RivalSect {
   /** 下次可拜访的回合 */
   cooldown: number;
   warUntil?: number;
+  invitationUntil?: number;
   warPenaltyUntil?: number;
 }
 
@@ -129,7 +138,8 @@ export type LogKind =
   | '经营'
   | '人事'
   | '战事'
-  | '奇遇';
+  | '奇遇'
+  | '旬报';
 
 export interface LogEntry {
   turn: number;
@@ -179,12 +189,13 @@ export interface WarResult {
 
 export interface PendingDecision {
   id: number;
-  kind: '奇遇' | '山门';
+  kind: '奇遇' | '山门' | '外交';
   eventId: string;
   step: number;
   expires: number;
   discipleId?: string;
   region?: string;
+  rivalId?: string;
 }
 
 export interface YearRecord {

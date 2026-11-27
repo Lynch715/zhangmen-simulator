@@ -1,4 +1,4 @@
-import type { Alignment } from '../engine/types';
+import type { Alignment, EventCondition } from '../engine/types';
 
 // ===== 地区 =====
 export interface RegionDef {
@@ -103,6 +103,7 @@ export interface EventDef {
   name: string;
   weight: number;
   minDanger?: number;
+  req?: EventCondition;
   /** 由福缘影响的奇遇事件 */
   lucky?: boolean;
   /** 战斗事件：胜/败分别结算 */
@@ -223,6 +224,7 @@ export const EVENTS: EventDef[] = [
     weight: 1.2,
     lucky: true,
     minDanger: 3,
+    req: { attrs: { fuyuan: 50 } },
     text: '{name}坠入{region}悬崖下的山洞，服下异果，脱胎换骨！',
     out: { attr: true, cultivation: [200, 500] },
   },
@@ -255,6 +257,7 @@ export const EVENTS: EventDef[] = [
     weight: 6,
     combat: true,
     minDanger: 3,
+    req: { alignments: ['正', '中'] },
     text: '{name}在{region}撞见{enemy}正在行凶！',
     win: '{name}力挫魔头，江湖震动！',
     lose: '{name}被魔头重伤，侥幸逃脱。',

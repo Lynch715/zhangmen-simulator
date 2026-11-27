@@ -12,24 +12,36 @@ interface Entrant {
   player: boolean;
 }
 
+const BRACKET_SIZE = 16;
+
 export function runTournament(g: GameState) {
   const year = Math.floor(g.turn / 36) + 1;
   const entrants: Entrant[] = [];
-  for (const id of g.tournamentEntrants) {
+  for (const id of [...new Set(g.tournamentEntrants)].slice(0, 2)) {
     const d = alive(g).find((x) => x.id === id);
     if (d && g.retreat?.discipleId !== d.id && !d.expedition && d.injury < 80)
       entrants.push({ d, sect: g.sectName, player: true });
   }
-  // 各派派出 1 人（大派可派 2 人），按战力择优
-  const rivals = [...g.rivals].sort((a, b) => b.power - a.power);
-  for (const r of rivals) {
-    const ms = r.members
-      .filter((m) => m.alive && m.age < 46 && m.rank !== '掌门')
-      .sort((a, b) => powerScore(b) - powerScore(a));
-    const n = r.power >= 80 ? 2 : 1;
-    for (const m of ms.slice(0, n)) if (entrants.length < 16) entrants.push({ d: m, sect: r.name, player: false });
+  // 先给有合格代表的每派留一席，再用余位邀请大派的第二名。
+  const delegations = [...g.rivals]
+    .sort((a, b) => b.power - a.power)
+    .map((r) => ({
+      r,
+      members: r.members
+        .filter((m) => m.alive && m.age < 46 && m.rank !== '掌门')
+        .sort((a, b) => powerScore(b) - powerScore(a)),
+    }))
+    .filter(({ members }) => members.length > 0);
+  let extras = BRACKET_SIZE - entrants.length - delegations.length;
+  for (const { r, members } of delegations) {
+    if (entrants.length === BRACKET_SIZE) break;
+    entrants.push({ d: members[0], sect: r.name, player: false });
+    if (extras > 0 && r.power >= 80 && members[1]) {
+      entrants.push({ d: members[1], sect: r.name, player: false });
+      extras--;
+    }
   }
-  while (entrants.length < 16) {
+  while (entrants.length < BRACKET_SIZE) {
     const d = genDisciple(g, {
       quality: 50,
       realm: randInt(g, 1, 3),

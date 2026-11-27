@@ -326,6 +326,11 @@
       "weight": 1.2,
       "lucky": true,
       "minDanger": 3,
+      "req": {
+        "attrs": {
+          "fuyuan": 50
+        }
+      },
       "text": "{name}坠入{region}悬崖下的山洞，服下异果，脱胎换骨！",
       "out": {
         "attr": true,
@@ -385,6 +390,12 @@
       "weight": 6,
       "combat": true,
       "minDanger": 3,
+      "req": {
+        "alignments": [
+          "正",
+          "中"
+        ]
+      },
       "text": "{name}在{region}撞见{enemy}正在行凶！",
       "win": "{name}力挫魔头，江湖震动！",
       "lose": "{name}被魔头重伤，侥幸逃脱。",

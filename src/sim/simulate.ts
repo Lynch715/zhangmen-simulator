@@ -58,6 +58,14 @@ function ai(g: GameState) {
   for (const p of [...g.decisions]) {
     if (decisionBlock(g, p)) continue;
     const step = decisionStep(p)!;
+    if (p.kind === '外交') {
+      chooseDecision(
+        g,
+        p.id,
+        step.options.findIndex((option) => option.out.alliance === true),
+      );
+      continue;
+    }
     const first = step.options[0].out;
     const chooseSafe = first.deathRisk && (g.disciples.find((d) => d.id === p.discipleId)?.injury ?? 0) > 48;
     chooseDecision(g, p.id, chooseSafe ? 1 : 0);
@@ -243,5 +251,15 @@ for (const d of alive(g))
   console.log(
     `  ${d.name} ${d.rank} ${REALMS[d.realm].name} 修为${Math.round(d.cultivation)} 战力${powerScore(d)} 忠${Math.round(d.loyalty)} 武学:${d.skills.map((s) => SKILL_MAP[s.id].name + s.level).join(',')} 月钱${wageFor(d.rank, d.realm)}`,
   );
-console.log('新系统', '关系', g.relations.length, '战事', g.wars.length, '奇遇完成', g.completedQuests.length);
+console.log(
+  '新系统',
+  '关系',
+  g.relations.length,
+  '战事',
+  g.wars.length,
+  '奇遇完成',
+  g.completedQuests.length,
+  '盟友',
+  g.rivals.filter((r) => r.allied).length,
+);
 console.log('log entries', g.log.length, 'json KB', Math.round(JSON.stringify(g).length / 1024), 'ms', Date.now() - t0);
