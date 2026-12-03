@@ -6,7 +6,8 @@ import { activateGameData, validateMod, type GameMod } from './engine/gameData';
 import { advanceSeason, advanceTurn } from './engine/turn';
 import type { Alignment, GameState } from './engine/types';
 import { refreshAuction, sectTitle } from './engine/world';
-import { GameCtx } from './ui/context';
+import { ConfirmDialog } from './ui/common';
+import { GameCtx, useGame, type Confirmation } from './ui/context';
 import { DiscipleDrawer, Disciples } from './ui/Disciples';
 import {
   Buildings,
@@ -68,6 +69,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('总览');
   const [drawer, setDrawer] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [confirmation, ask] = useState<Confirmation | null>(null);
   const timer = useRef<number>(0);
 
   const say = (s: string) => {
@@ -111,6 +113,7 @@ export default function App() {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (confirmation) return;
       if (e.key === 'Escape') {
         setDrawer(null);
         return;
@@ -119,7 +122,7 @@ export default function App() {
       const target = e.target;
       if (target instanceof Element && target.closest('input, select, textarea, [contenteditable="true"]')) return;
       if (/^[1-9]$/.test(e.key)) setTab(TAB_ORDER[Number(e.key) - 1]);
-      if (e.key === ' ' && g) {
+      if (e.key === ' ' && g && !(target instanceof Element && target.closest('button, summary'))) {
         e.preventDefault();
         advance(1);
       }
@@ -153,92 +156,97 @@ export default function App() {
   const Panel = TABS[tab];
   const forecast = forecastMonth(g);
   return (
-    <GameCtx.Provider value={{ g, act, openDisciple: setDrawer }}>
+    <GameCtx.Provider value={{ g, act, openDisciple: setDrawer, ask }}>
       <div className="app">
-        <div className="top">
-          <span className="title">{g.sectName}</span>
-          <span className="tag gold">{sectTitle(g.fame)}</span>
-          <span className="stat">
-            时节<b>{turnLabel(g.turn)}</b>
-          </span>
-          <span className="stat">
-            银两
-            <b>
-              {g.res.silver} <MonthlyChange net={forecast.net} />
-            </b>
-            {forecast.nextPayroll.shortfall > 0 && (
-              <small className="red" title="下次发薪与维护预计缺口">
-                发薪差 {forecast.nextPayroll.shortfall} 两
-              </small>
-            )}
-          </span>
-          <span className="stat">
-            粮食
-            <b>
-              {g.res.grain} <MonthlyChange net={forecast.grain.net} />
-            </b>
-          </span>
-          <span className="stat">
-            药材<b>{g.res.herbs}</b>
-          </span>
-          <span className="stat">
-            精铁<b>{g.res.iron}</b>
-          </span>
-          <span className="stat">
-            声望<b>{g.fame}</b>
-          </span>
-          <span className="sp" />
-          <button className="primary" onClick={() => advance(1)} disabled={!!g.gameOver}>
-            过一旬 ␣
-          </button>
-          <button onClick={() => advance(3)} disabled={!!g.gameOver}>
-            过一月
-          </button>
-          <button onClick={() => advance('season')} disabled={!!g.gameOver}>
-            过一季
-          </button>
-          <label className="row dim">
-            <input
-              type="checkbox"
-              checked={g.pauseOnSeasonDecision}
-              onChange={(e) => {
-                const enabled = e.currentTarget.checked;
-                act((next) => {
-                  next.pauseOnSeasonDecision = enabled;
-                  saveGame(next);
-                  return enabled ? '过季时遇事将暂停。' : '过季时将连续推进。';
-                }, true);
-              }}
-            />
-            过季时遇事暂停
-          </label>
+        <header className="top">
+          <div className="sect-heading">
+            <h1 className="title">{g.sectName}</h1>
+            <span className="tag gold">{sectTitle(g.fame)}</span>
+          </div>
+          <div className="top-resources" role="group" aria-label="时节与门派资源">
+            <span className="stat time-stat">
+              时节<b>{turnLabel(g.turn)}</b>
+            </span>
+            <span className="stat">
+              银两
+              <b className="digits">
+                {g.res.silver} <MonthlyChange net={forecast.net} />
+              </b>
+              {forecast.nextPayroll.shortfall > 0 && (
+                <small className="red" title="下次发薪与维护预计缺口">
+                  发薪差 {forecast.nextPayroll.shortfall} 两
+                </small>
+              )}
+            </span>
+            <span className="stat">
+              粮食
+              <b className="digits">
+                {g.res.grain} <MonthlyChange net={forecast.grain.net} />
+              </b>
+            </span>
+            <span className="stat">
+              药材<b className="digits">{g.res.herbs}</b>
+            </span>
+            <span className="stat">
+              精铁<b className="digits">{g.res.iron}</b>
+            </span>
+            <span className="stat">
+              声望<b className="digits">{g.fame}</b>
+            </span>
+          </div>
+          <div className="turn-controls">
+            <button className="primary" onClick={() => advance(1)} disabled={!!g.gameOver}>
+              过一旬{' '}
+              <kbd className="shortcut-key" aria-hidden="true">
+                ␣
+              </kbd>
+            </button>
+            <button onClick={() => advance(3)} disabled={!!g.gameOver}>
+              过一月
+            </button>
+            <button onClick={() => advance('season')} disabled={!!g.gameOver}>
+              过一季
+            </button>
+            <label className="row season-setting">
+              <input
+                type="checkbox"
+                checked={g.pauseOnSeasonDecision}
+                onChange={(e) => {
+                  const enabled = e.currentTarget.checked;
+                  act((next) => {
+                    next.pauseOnSeasonDecision = enabled;
+                    saveGame(next);
+                    return enabled ? '过季时遇事将暂停。' : '过季时将连续推进。';
+                  }, true);
+                }}
+              />
+              过季时遇事暂停
+            </label>
+          </div>
           <SaveMenu g={g} onLoad={openSave} />
-        </div>
+        </header>
         <div className="body">
-          <div className="nav">
+          <nav className="nav" aria-label="门派事务">
             {TAB_ORDER.map((t, i) => (
-              <div
+              <button
                 key={t}
                 title={i < 9 ? `快捷键 ${i + 1}` : undefined}
-                className={t === tab ? 'on' : ''}
+                className={t === tab ? 'quiet on' : 'quiet'}
+                aria-current={t === tab ? 'page' : undefined}
                 onClick={() => setTab(t)}
               >
                 {t}
                 {t === '奇遇' && g.decisions.length > 0 ? ` (${g.decisions.length})` : ''}
-              </div>
+              </button>
             ))}
-          </div>
-          <div className="main">
-            {g.gameOver && (
-              <div className="card red" style={{ marginBottom: 10 }}>
-                {g.gameOver}
-              </div>
-            )}
+          </nav>
+          <main className="main">
+            {g.gameOver && <div className="notice warning game-over">{g.gameOver}</div>}
             {tip && (
               <aside className="card tutorial" aria-label="开派指引">
                 <p>{tip}</p>
                 <button
-                  className="small"
+                  className="small quiet"
                   onClick={() =>
                     act((next) => {
                       next.tutorialDismissed = month + 1;
@@ -251,30 +259,53 @@ export default function App() {
               </aside>
             )}
             <Panel />
-          </div>
+          </main>
         </div>
         {drawer && <DiscipleDrawer id={drawer} onClose={() => setDrawer(null)} />}
-        {toast && <div className="toast">{toast}</div>}
+        {toast && (
+          <div className={toast.startsWith('✗') ? 'toast error' : 'toast'} role="status">
+            {toast}
+          </div>
+        )}
+        {confirmation && <ConfirmDialog confirmation={confirmation} onClose={() => ask(null)} />}
       </div>
     </GameCtx.Provider>
   );
 }
 
 function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void }) {
+  const { ask } = useGame();
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
   const saves = listSaves();
   const file = useRef<HTMLInputElement>(null);
   return (
-    <span style={{ position: 'relative' }}>
-      <button onClick={() => setOpen(!open)}>存档</button>
+    <div className="save-menu">
+      <button
+        aria-expanded={open}
+        onClick={() => {
+          setError('');
+          setOpen(!open);
+        }}
+      >
+        存档
+      </button>
       {open && (
-        <div className="card" style={{ position: 'absolute', right: 0, top: 30, zIndex: 30, width: 300 }}>
+        <section className="card save-panel" aria-label="存档">
+          <div className="row">
+            <h3>存档</h3>
+            <span className="sp" />
+            <button className="small quiet" onClick={() => setOpen(false)}>
+              关闭
+            </button>
+          </div>
           {['1', '2', '3'].map((s) => (
-            <div key={s} className="row" style={{ marginBottom: 4 }}>
+            <div key={s} className="row save-slot">
               <span>档{s}</span>
               <span className="dim sp">{saves[s] ? `${saves[s].name} ${turnLabel(saves[s].turn)}` : '空'}</span>
               <button
                 className="small"
+                aria-label={`存入档 ${s}`}
                 onClick={() => {
                   saveGame(g, s);
                   setOpen(false);
@@ -284,6 +315,7 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
               </button>
               <button
                 className="small"
+                aria-label={`读取档 ${s}`}
                 disabled={!saves[s]}
                 onClick={() => {
                   try {
@@ -292,7 +324,7 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
                     onLoad(x);
                     setOpen(false);
                   } catch (error) {
-                    alert(`无法读取存档：${(error as Error).message}`);
+                    setError(`无法读取存档：${(error as Error).message}`);
                   }
                 }}
               >
@@ -300,9 +332,9 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
               </button>
             </div>
           ))}
-          <div className="row" style={{ marginTop: 6 }}>
+          <div className="row">
             <button
-              className="small"
+              className="small quiet"
               onClick={() => {
                 const blob = new Blob([JSON.stringify(g)], { type: 'application/json' });
                 const a = document.createElement('a');
@@ -313,7 +345,7 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
             >
               导出文件
             </button>
-            <button className="small" onClick={() => file.current?.click()}>
+            <button className="small quiet" onClick={() => file.current?.click()}>
               导入文件
             </button>
             <input
@@ -322,7 +354,8 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
               accept=".json"
               hidden
               onChange={async (e) => {
-                const f = e.target.files?.[0];
+                const f = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
                 if (f) {
                   try {
                     const loaded = migrateSave(JSON.parse(await f.text()));
@@ -330,27 +363,37 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
                     onLoad(loaded);
                     setOpen(false);
                   } catch (error) {
-                    alert(`无法导入存档：${(error as Error).message}`);
+                    setError(`无法导入存档：${(error as Error).message}`);
                   }
                 }
               }}
             />
             <span className="sp" />
             <button
-              className="small"
-              onClick={() => {
-                if (confirm('放弃当前进度，重新开派？（自动存档会被覆盖）')) {
-                  clearAutoSave();
-                  location.reload();
-                }
-              }}
+              className="small danger"
+              onClick={() =>
+                ask({
+                  label: '重开',
+                  text: '放弃当前进度，重新开派？自动存档会被覆盖。',
+                  danger: true,
+                  run: () => {
+                    clearAutoSave();
+                    location.reload();
+                  },
+                })
+              }
             >
               重开
             </button>
           </div>
-        </div>
+          {error && (
+            <p className="notice warning" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
       )}
-    </span>
+    </div>
   );
 }
 
@@ -372,110 +415,126 @@ function Start({
   const modFile = useRef<HTMLInputElement>(null);
   const saves = listSaves();
   return (
-    <div className="start card">
-      <h2 style={{ fontSize: 24, textAlign: 'center' }}>掌 门 模 拟</h2>
-      <p className="dim" style={{ textAlign: 'center' }}>
-        天元元年，天下十道，群雄并起。你将开山立派，招徒授艺，问鼎武林。
-      </p>
-      <div className="kv" style={{ gap: 10, alignItems: 'center' }}>
-        <span>门派名</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} />
-        <span>掌门姓名</span>
-        <input value={leader} placeholder="留空随机" onChange={(e) => setLeader(e.target.value)} />
-        <span>随机种子</span>
-        <input value={seed} placeholder="留空随机" onChange={(e) => setSeed(e.target.value.replace(/\D/g, ''))} />
-      </div>
-      <h3>开派传承</h3>
-      <div className="grid g3">
-        {(Object.keys(ORIGINS) as Alignment[]).map((k) => (
-          <div key={k} className={`origin ${origin === k ? 'on' : ''}`} onClick={() => setOrigin(k)}>
-            <div className="gold">{ORIGINS[k].label}</div>
-            <div className="dim" style={{ fontSize: 12 }}>
-              {ORIGINS[k].desc}
-            </div>
+    <main className="start-screen">
+      <header className="start-cover">
+        <h1>掌门模拟</h1>
+        <p>天元元年，天下十道，群雄并起。你将开山立派，招徒授艺，问鼎武林。</p>
+      </header>
+      <section className="start-form card" aria-label="开派设置">
+        <div className="kv">
+          <label htmlFor="sect-name">门派名</label>
+          <input id="sect-name" value={name} onChange={(e) => setName(e.target.value)} />
+          <label htmlFor="leader-name">掌门姓名</label>
+          <input id="leader-name" value={leader} placeholder="留空随机" onChange={(e) => setLeader(e.target.value)} />
+          <label htmlFor="game-seed">随机种子</label>
+          <input
+            id="game-seed"
+            inputMode="numeric"
+            value={seed}
+            placeholder="留空随机"
+            onChange={(e) => setSeed(e.target.value.replace(/\D/g, ''))}
+          />
+        </div>
+        <fieldset>
+          <legend>开派传承</legend>
+          <div className="grid g3">
+            {(Object.keys(ORIGINS) as Alignment[]).map((k) => (
+              <label key={k} className="origin">
+                <span className="origin-name">
+                  <input
+                    type="radio"
+                    name="origin"
+                    checked={origin === k}
+                    onChange={() => setOrigin(k)}
+                    aria-label={ORIGINS[k].label}
+                  />
+                  {ORIGINS[k].label}
+                </span>
+                <span className="dim meta">{ORIGINS[k].desc}</span>
+              </label>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="small" onClick={() => modFile.current?.click()}>
-          导入 mod JSON
-        </button>
-        <input
-          ref={modFile}
-          type="file"
-          accept=".json,application/json"
-          aria-label="mod JSON 文件"
-          hidden
-          onChange={async (e) => {
-            const file = e.currentTarget.files?.[0];
-            e.currentTarget.value = '';
-            if (!file) return;
-            try {
-              setMod({ file: file.name, data: validateMod(JSON.parse(await file.text())) });
-              setError('');
-            } catch (error) {
-              setError(`mod 导入失败：${(error as Error).message}`);
-            }
-          }}
-        />
-        {mod && (
-          <>
-            <span className="gold">{mod.file}</span>
-            <button
-              className="small"
-              onClick={() => {
-                setMod(undefined);
+        </fieldset>
+        <div className="row">
+          <button className="small quiet" onClick={() => modFile.current?.click()}>
+            导入 mod JSON
+          </button>
+          <input
+            ref={modFile}
+            type="file"
+            accept=".json,application/json"
+            aria-label="mod JSON 文件"
+            hidden
+            onChange={async (e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = '';
+              if (!file) return;
+              try {
+                setMod({ file: file.name, data: validateMod(JSON.parse(await file.text())) });
                 setError('');
-              }}
-            >
-              移除
-            </button>
-          </>
-        )}
-      </div>
-      {error && (
-        <p className="red" role="alert">
-          {error}
-        </p>
-      )}
-      {['1', '2', '3'].some((slot) => saves[slot]) && (
-        <div className="row" style={{ marginTop: 10 }}>
-          {['1', '2', '3']
-            .filter((slot) => saves[slot])
-            .map((slot) => (
+              } catch (error) {
+                setError(`mod 导入失败：${(error as Error).message}`);
+              }
+            }}
+          />
+          {mod && (
+            <>
+              <span className="gold">{mod.file}</span>
               <button
-                key={slot}
-                className="small"
+                className="small quiet"
                 onClick={() => {
-                  try {
-                    const saved = loadGame(slot);
-                    if (!saved) throw new Error('存档损坏或版本不受支持');
-                    onLoad(saved);
-                  } catch (error) {
-                    setError(`无法读取存档：${(error as Error).message}`);
-                  }
+                  setMod(undefined);
+                  setError('');
                 }}
               >
-                读取档 {slot} · {saves[slot].name}
+                移除
               </button>
-            ))}
+            </>
+          )}
         </div>
-      )}
-      <div style={{ textAlign: 'center', marginTop: 18 }}>
-        <button
-          className="primary"
-          style={{ padding: '6px 30px', fontSize: 16 }}
-          onClick={() => {
-            try {
-              onStart(name || '无名派', leader, origin, seed ? +seed : undefined, mod?.data);
-            } catch (error) {
-              setError((error as Error).message);
-            }
-          }}
-        >
-          开山立派
-        </button>
-      </div>
-    </div>
+        {error && (
+          <p className="notice warning" role="alert">
+            {error}
+          </p>
+        )}
+        {['1', '2', '3'].some((slot) => saves[slot]) && (
+          <div className="row">
+            {['1', '2', '3']
+              .filter((slot) => saves[slot])
+              .map((slot) => (
+                <button
+                  key={slot}
+                  className="small"
+                  onClick={() => {
+                    try {
+                      const saved = loadGame(slot);
+                      if (!saved) throw new Error('存档损坏或版本不受支持');
+                      onLoad(saved);
+                    } catch (error) {
+                      setError(`无法读取存档：${(error as Error).message}`);
+                    }
+                  }}
+                >
+                  读取档 {slot} · {saves[slot].name}
+                </button>
+              ))}
+          </div>
+        )}
+        <div className="start-actions">
+          <button
+            className="primary"
+            onClick={() => {
+              try {
+                onStart(name || '无名派', leader, origin, seed ? +seed : undefined, mod?.data);
+              } catch (error) {
+                setError((error as Error).message);
+              }
+            }}
+          >
+            开山立派
+          </button>
+        </div>
+      </section>
+    </main>
   );
 }

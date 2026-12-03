@@ -1,10 +1,18 @@
 import { createContext, createElement, useContext, useState, type ReactNode } from 'react';
 import type { GameState } from '../engine/types';
 
+export interface Confirmation {
+  label: string;
+  text: string;
+  run: () => void;
+  danger?: boolean;
+}
+
 export interface Ctx {
   g: GameState;
   act: (fn: (g: GameState) => string | void) => void;
   openDisciple: (id: string) => void;
+  ask: (confirmation: Confirmation) => void;
 }
 export const GameCtx = createContext<Ctx>(null!);
 export const useGame = () => useContext(GameCtx);
@@ -21,21 +29,28 @@ export function useSort<T>(rows: T[], keys: Record<string, (t: T) => number | st
         return asc ? r : -r;
       })
     : rows;
-  const Th = ({ id, children }: { id: string; children: ReactNode }) =>
+  const header = (id: string, children: ReactNode) =>
     createElement(
       'th',
       {
-        className: 'sort',
-        onClick: () => {
-          if (k === id) setAsc(!asc);
-          else {
-            setK(id);
-            setAsc(false);
-          }
-        },
+        key: id,
+        'aria-sort': k === id ? (asc ? 'ascending' : 'descending') : undefined,
       },
-      children,
-      k === id ? (asc ? '↑' : '↓') : '',
+      createElement(
+        'button',
+        {
+          className: 'quiet inline-action',
+          onClick: () => {
+            if (k === id) setAsc(!asc);
+            else {
+              setK(id);
+              setAsc(false);
+            }
+          },
+        },
+        children,
+        k === id ? (asc ? ' ↑' : ' ↓') : '',
+      ),
     );
-  return { sorted, Th };
+  return { sorted, header };
 }

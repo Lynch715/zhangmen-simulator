@@ -15,7 +15,7 @@ function netColor(value: number) {
 
 export function MonthlyChange({ net }: { net: number }) {
   return (
-    <small className={netColor(net)} title="每月净变化预估">
+    <small className={`digits ${netColor(net)}`} title="每月净变化预估">
       {signed(net)}/月
     </small>
   );

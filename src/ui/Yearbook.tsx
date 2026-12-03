@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { REALMS } from '../data/core';
 import type { YearRecord } from '../engine/types';
+import { TableScroll } from './common';
 import { useGame } from './context';
 
 const metrics = {
@@ -12,7 +13,15 @@ const metrics = {
   境界分布: 'realms',
 } as const;
 type Metric = keyof typeof metrics;
-const colors = ['#aaa', 'var(--gold)', 'var(--green)', 'var(--blue)', '#b28ad0', '#e0b16c', 'var(--red)'];
+const colors = [
+  'var(--faint)',
+  'var(--gold)',
+  'var(--green)',
+  'var(--blue)',
+  'var(--purple)',
+  'var(--ochre)',
+  'var(--red)',
+];
 const W = 700,
   H = 250,
   L = 65,
@@ -40,7 +49,7 @@ function Trend({ records, metric }: { records: YearRecord[]; metric: Metric }) {
   const gap = Math.max(1, Math.ceil(records.length / 8));
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${metric}逐年走势`}>
+      <svg className="trend-chart" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${metric}逐年走势`}>
         <title>{metric}逐年走势</title>
         {ticks.map((tick) => (
           <g key={tick}>
@@ -115,7 +124,7 @@ export function Yearbook() {
           <div className="card">
             <Trend records={g.history} metric={metric} />
           </div>
-          <div className="card" style={{ overflowX: 'auto' }}>
+          <TableScroll label="年终统计" card>
             <table>
               <thead>
                 <tr>
@@ -142,7 +151,7 @@ export function Yearbook() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         </>
       )}
     </div>

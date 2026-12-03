@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ATTR_KEYS, ATTR_NAMES, RANKS, REALMS, TASKS } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { GRADE_NAMES } from '../data/skills';
@@ -11,7 +11,7 @@ import { assignMaster, displayedRelation } from '../engine/relations';
 import { applyItem } from '../engine/turn';
 import type { Disciple, GameState, Rank, TaskKind } from '../engine/types';
 import { alive, capacity } from '../engine/world';
-import { AptTag, Bar, Realm } from './common';
+import { AptTag, Bar, Realm, TableScroll } from './common';
 import { useGame, useSort } from './context';
 import { attrColor, goodColor, warnColor } from './format';
 
@@ -102,7 +102,7 @@ export function TaskCell({ d }: { d: Disciple }) {
 export function Disciples() {
   const { g, act, openDisciple } = useGame();
   const ds = alive(g);
-  const { sorted, Th } = useSort(
+  const { sorted, header } = useSort(
     ds,
     {
       rank: (d) => -RANKS[d.rank].order,
@@ -154,25 +154,21 @@ export function Disciples() {
           伤者休养
         </button>
       </div>
-      <div className="card" style={{ overflowX: 'auto' }}>
+      <TableScroll label="弟子名册" card>
         <table>
           <thead>
             <tr>
-              <Th id="name">姓名</Th>
-              <Th id="rank">身份</Th>
-              <Th id="age">年龄</Th>
-              <Th id="realm">境界/修为</Th>
-              <Th id="apt">资质</Th>
-              {ATTR_KEYS.map((k) => (
-                <Th key={k} id={k}>
-                  {ATTR_NAMES[k]}
-                </Th>
-              ))}
-              <Th id="power">战力</Th>
-              <Th id="stamina">体力</Th>
-              <Th id="injury">伤势</Th>
-              <Th id="mood">心情</Th>
-              <Th id="loyalty">忠诚</Th>
+              {header('name', '姓名')}
+              {header('rank', '身份')}
+              {header('age', '年龄')}
+              {header('realm', '境界/修为')}
+              {header('apt', '资质')}
+              {ATTR_KEYS.map((k) => header(k, ATTR_NAMES[k]))}
+              {header('power', '战力')}
+              {header('stamina', '体力')}
+              {header('injury', '伤势')}
+              {header('mood', '心情')}
+              {header('loyalty', '忠诚')}
               <th>差事</th>
             </tr>
           </thead>
@@ -180,7 +176,15 @@ export function Disciples() {
             {sorted.map((d) => (
               <tr key={d.id} className="click" onClick={() => openDisciple(d.id)}>
                 <td>
-                  {d.name}
+                  <button
+                    className="quiet inline-action"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openDisciple(d.id);
+                    }}
+                  >
+                    {d.name}
+                  </button>
                   <span className="faint"> {d.gender}</span>
                   {g.tournamentEntrants.includes(d.id) && (
                     <span className="gold" title="武林大会参赛">
@@ -222,8 +226,8 @@ export function Disciples() {
             ))}
           </tbody>
         </table>
-      </div>
-      <p className="faint">
+      </TableScroll>
+      <p className="faint meta">
         点击行查看详情。属性颜色：灰&lt;40 白 蓝≥55 紫≥70 橙≥85。修为条变红表示已达瓶颈，伤势≤50 时每旬自动冲关。
       </p>
     </div>
@@ -231,22 +235,32 @@ export function Disciples() {
 }
 
 export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => void }) {
-  const { g, act } = useGame();
+  const { g, act, ask } = useGame();
   const [item, setItem] = useState('');
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    closeButton.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [id]);
   const d = g.disciples.find((x) => x.id === id) ?? g.graveyard.find((x) => x.id === id);
   if (!d) return null;
   const cr = cultivateRate(g, d);
   const usable = Object.entries(g.items).filter(([, n]) => n > 0);
   const dead = !d.alive;
   return (
-    <div className="drawer">
-      <div className="row">
-        <h2 style={{ margin: 0 }}>{d.name}</h2>
+    <aside className="drawer" aria-label={`${d.name}详情`}>
+      <div className="row drawer-heading">
+        <h2>{d.name}</h2>
         <span className="dim">
           {d.gender} · {d.age}岁 · 寿元{d.lifespan}
         </span>
         <span className="sp" />
-        <button onClick={onClose}>关闭</button>
+        <button ref={closeButton} className="quiet" onClick={onClose}>
+          关闭
+        </button>
       </div>
       <div className="row" style={{ margin: '6px 0' }}>
         <span className="gold">{d.rank}</span>
@@ -306,56 +320,58 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
         ))}
       </div>
       <h3>武学</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>武学</th>
-            <th>品阶</th>
-            <th>层数</th>
-            <th>进度</th>
-            <th>研习/旬</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.skills.map((s) => {
-            const def = skillDef(g, s.id);
-            return (
-              <tr key={s.id}>
-                <td title={def.desc}>
-                  {def.name}
-                  {d.mainNeigong === s.id && <span className="gold"> (主修)</span>}
-                </td>
-                <td className="dim">
-                  {GRADE_NAMES[def.grade]}·{def.type}
-                </td>
-                <td>
-                  {s.level}/{def.maxLevel}
-                </td>
-                <td>
-                  <Bar v={s.progress} w={60} />
-                </td>
-                <td className="dim">{s.level < def.maxLevel ? learnRate(g, d, def) : '—'}</td>
-                <td>
-                  {!dead && def.type === '内功' && s.level > 0 && d.mainNeigong !== s.id && (
-                    <button
-                      className="small"
-                      onClick={() =>
-                        act((g) => {
-                          find(g, id).mainNeigong = s.id;
-                          return `改修${def.name}`;
-                        })
-                      }
-                    >
-                      主修
-                    </button>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <TableScroll label="已学武学">
+        <table>
+          <thead>
+            <tr>
+              <th>武学</th>
+              <th>品阶</th>
+              <th>层数</th>
+              <th>进度</th>
+              <th>研习/旬</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.skills.map((s) => {
+              const def = skillDef(g, s.id);
+              return (
+                <tr key={s.id}>
+                  <td title={def.desc}>
+                    {def.name}
+                    {d.mainNeigong === s.id && <span className="gold"> (主修)</span>}
+                  </td>
+                  <td className="dim">
+                    {GRADE_NAMES[def.grade]}·{def.type}
+                  </td>
+                  <td>
+                    {s.level}/{def.maxLevel}
+                  </td>
+                  <td>
+                    <Bar v={s.progress} w={60} />
+                  </td>
+                  <td className="dim">{s.level < def.maxLevel ? learnRate(g, d, def) : '—'}</td>
+                  <td>
+                    {!dead && def.type === '内功' && s.level > 0 && d.mainNeigong !== s.id && (
+                      <button
+                        className="small"
+                        onClick={() =>
+                          act((g) => {
+                            find(g, id).mainNeigong = s.id;
+                            return `改修${def.name}`;
+                          })
+                        }
+                      >
+                        主修
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableScroll>
       {!dead && (
         <>
           <h3>操作</h3>
@@ -399,12 +415,18 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
             </button>
             {d.rank !== '掌门' && (
               <button
-                onClick={() => {
-                  if (confirm(`确定将${d.name}逐出师门？`)) {
-                    act((g) => dismiss(g, id));
-                    onClose();
-                  }
-                }}
+                className="danger"
+                onClick={() =>
+                  ask({
+                    label: '逐出师门',
+                    text: `确定将${d.name}逐出师门？`,
+                    danger: true,
+                    run: () => {
+                      act((g) => dismiss(g, id));
+                      onClose();
+                    },
+                  })
+                }
               >
                 逐出师门
               </button>
@@ -452,6 +474,6 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
           </div>
         ))}
       </div>
-    </div>
+    </aside>
   );
 }

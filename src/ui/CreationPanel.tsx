@@ -17,7 +17,7 @@ export function CreationPanel() {
   const preview = source ? previewCreation(source, style) : null;
 
   return (
-    <details className="card" style={{ marginBottom: 12 }}>
+    <details className="card creation-form">
       <summary>自创武学</summary>
       <p className="dim">藏经阁达 3 级后，可由一流、悟性至少 55 的掌门、长老或亲传，以已学至半数层的馆藏武学为根基。</p>
       {blocked && <p className="red">{blocked}</p>}
@@ -67,6 +67,7 @@ export function CreationPanel() {
               武学名 <input value={name} maxLength={24} onChange={(event) => setName(event.target.value)} />
             </label>
             <button
+              className="primary"
               type="submit"
               disabled={
                 !name.trim() || g.res.silver < preview.silver || selected.author.cultivation < preview.cultivation

@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { REALMS } from '../data/core';
 import { aptitude } from '../engine/disciple';
 import type { Attrs } from '../engine/types';
+import type { Confirmation } from './context';
 
 export function Bar({
   v,
@@ -31,7 +32,15 @@ export function AptTag({ attrs }: { attrs: Attrs }) {
   );
 }
 
-const REALM_COLORS = ['#8a8a8a', '#a3967f', '#6fa86a', '#6a93c4', '#a07ac9', '#d6a85a', '#e0603f'];
+const REALM_COLORS = [
+  'var(--faint)',
+  'var(--dim)',
+  'var(--green)',
+  'var(--blue)',
+  'var(--purple)',
+  'var(--gold)',
+  'var(--red)',
+];
 export function Realm({ r }: { r: number }) {
   return <span style={{ color: REALM_COLORS[r] }}>{REALMS[r].name}</span>;
 }
@@ -40,22 +49,51 @@ export function Num({ v, c }: { v: number; c?: (v: number) => string }) {
   return <span style={{ color: c ? c(v) : undefined }}>{Math.round(v)}</span>;
 }
 
-export function Collapse({
-  title,
-  children,
-  open: o = false,
-}: {
-  title: ReactNode;
-  children: ReactNode;
-  open?: boolean;
-}) {
-  const [open, setOpen] = useState(o);
+export function TableScroll({ label, children, card = false }: { label: string; children: ReactNode; card?: boolean }) {
   return (
-    <div>
-      <div style={{ cursor: 'pointer' }} onClick={() => setOpen(!open)}>
-        {open ? '▾' : '▸'} {title}
-      </div>
-      {open && children}
+    <div className={card ? 'card table-scroll' : 'table-scroll'} role="region" aria-label={label} tabIndex={0}>
+      {children}
     </div>
+  );
+}
+
+export function ConfirmDialog({ confirmation, onClose }: { confirmation: Confirmation; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const description = useId();
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className="card confirm-dialog"
+      aria-labelledby={title}
+      aria-describedby={description}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={title}>{confirmation.label}</h2>
+      <p id={description}>{confirmation.text}</p>
+      <div className="row confirm-actions">
+        <button autoFocus onClick={onClose}>
+          取消
+        </button>
+        <button
+          className={confirmation.danger ? 'danger' : 'primary'}
+          onClick={() => {
+            onClose();
+            confirmation.run();
+          }}
+        >
+          确认{confirmation.label}
+        </button>
+      </div>
+    </dialog>
   );
 }
