@@ -1,10 +1,10 @@
-import { BALANCE, BUILDING_IDS, RANKS, RANK_LIMITS } from '../data/core';
+import { BALANCE, BUILDING_IDS, RANKS, RANK_LIMITS, TASKS } from '../data/core';
 import { buildingCost } from './economy';
 import { ITEM_MAP } from '../data/items';
 import { GRADE_PRICE } from '../data/skills';
 import { skillDef } from './skillCatalog';
-import { SECTS } from '../data/world';
-import { addHistory, genDisciple, powerScore } from './disciple';
+import { REGION_MAP, SECTS } from '../data/world';
+import { addHistory, canLearn, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { formAlliance } from './diplomacy';
 import { validateAuthoredSkills, validateLedger } from './dataSchema';
@@ -12,7 +12,7 @@ import { adjustResource, openingLedgerMonth } from './ledger';
 import { creationCost } from './creation';
 import { detachRelations } from './relations';
 import { clamp, randInt } from './rng';
-import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
+import type { Alignment, Assignment, BuildingId, Disciple, GameState, Rank } from './types';
 import {
   alive,
   auctionOpen,
@@ -126,6 +126,34 @@ export function newGame(
 
 // ===== 玩家操作（全部返回提示文字；失败以「×」开头） =====
 const fail = (s: string) => '×' + s;
+
+export function assignTask(g: GameState, id: string, task: Assignment) {
+  if (g.gameOver) return fail('本局已结束');
+  if (g.retreat) return fail('掌门正在闭关');
+  const d = alive(g).find((member) => member.id === id);
+  if (!d) return fail('无此弟子');
+  if (d.expedition) return fail('弟子历练中，归山后可改派');
+  if (!Object.hasOwn(TASKS, task.kind)) return fail('无此差事');
+
+  let target = '';
+  if (task.kind === '研习' && task.skillId) {
+    const skill = skillDef(g, task.skillId);
+    if (!skill || !g.library.includes(skill.id)) return fail('秘籍未收录');
+    const blocked = canLearn(d, skill);
+    if (blocked) return fail(blocked);
+    target = `《${skill.name}》`;
+  } else if (task.kind === '传功' && task.skillId) {
+    if (!d.skills.some((skill) => skill.id === task.skillId && skill.level > 0)) return fail('尚未学会此武学');
+    target = `《${skillDef(g, task.skillId).name}》`;
+  } else if (task.kind === '历练' && task.regionId) {
+    if (!Object.hasOwn(REGION_MAP, task.regionId)) return fail('无此历练地区');
+    target = REGION_MAP[task.regionId].name;
+  }
+  d.task = { ...task };
+  const text = `${d.name}改派${task.kind}${target ? ' · ' + target : ''}`;
+  log(g, '人事', text);
+  return text;
+}
 
 export function recruit(g: GameState, idx: number) {
   const c = g.candidates[idx];

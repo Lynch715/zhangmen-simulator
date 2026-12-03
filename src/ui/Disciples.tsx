@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ATTR_KEYS, ATTR_NAMES, RANKS, REALMS, TASKS } from '../data/core';
+import { ATTR_KEYS, ATTR_NAMES, RANKS, REALMS } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { GRADE_NAMES } from '../data/skills';
 import { skillDef } from '../engine/skillCatalog';
 import { TRAIT_MAP } from '../data/traits';
-import { REGIONS, REGION_MAP } from '../data/world';
-import { aptitudeScore, canLearn, cultivateRate, learnRate, maxHp, maxNeili, powerScore } from '../engine/disciple';
+import { aptitudeScore, cultivateRate, learnRate, maxHp, maxNeili, powerScore } from '../engine/disciple';
 import { dismiss, setRank, toggleEntrant } from '../engine/game';
 import { assignMaster, displayedRelation } from '../engine/relations';
 import { applyItem } from '../engine/turn';
@@ -14,94 +13,15 @@ import { alive, capacity } from '../engine/world';
 import { AptTag, Bar, Realm, TableScroll } from './common';
 import { useGame, useSort } from './context';
 import { attrColor, goodColor, warnColor } from './format';
+import { TaskCell } from './TaskCell';
+import { TrainingPanel } from './TrainingPanel';
 
 const find = (g: GameState, id: string) => g.disciples.find((d) => d.id === id)!;
-
-export function TaskCell({ d }: { d: Disciple }) {
-  const { g, act } = useGame();
-  if (d.expedition)
-    return (
-      <span className="blue">
-        历练·{REGION_MAP[d.expedition.regionId].name.split('·')[0]} 余{d.expedition.remaining}旬
-      </span>
-    );
-  const set = (patch: Partial<Disciple['task']>) =>
-    act((g) => {
-      const x = find(g, d.id);
-      x.task = { ...x.task, ...patch };
-    });
-  const kinds = Object.keys(TASKS) as TaskKind[];
-  const learnable = g.library.map((id) => skillDef(g, id)).filter((s) => !canLearn(d, s));
-  const known = d.skills.filter((s) => s.level > 0);
-  return (
-    <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-      <select
-        value={d.task.kind}
-        onChange={(e) => {
-          const k = e.target.value as TaskKind;
-          set({
-            kind: k,
-            skillId: k === '研习' ? learnable[0]?.id : k === '传功' ? known[0]?.id : undefined,
-            regionId: k === '历练' ? (d.task.regionId ?? 'zhongyuan') : undefined,
-          });
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {kinds.map((k) => (
-          <option key={k}>{k}</option>
-        ))}
-      </select>
-      {d.task.kind === '研习' && (
-        <select
-          value={d.task.skillId ?? ''}
-          onChange={(e) => set({ skillId: e.target.value })}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {!learnable.length && <option value="">无可学</option>}
-          {learnable.map((s) => {
-            const l = d.skills.find((x) => x.id === s.id);
-            return (
-              <option key={s.id} value={s.id}>
-                {s.name}
-                {l ? ` ${l.level}层` : ''}
-              </option>
-            );
-          })}
-        </select>
-      )}
-      {d.task.kind === '传功' && (
-        <select
-          value={d.task.skillId ?? ''}
-          onChange={(e) => set({ skillId: e.target.value })}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {known.map((s) => (
-            <option key={s.id} value={s.id}>
-              {skillDef(g, s.id).name} {s.level}层
-            </option>
-          ))}
-        </select>
-      )}
-      {d.task.kind === '历练' && (
-        <select
-          value={d.task.regionId}
-          onChange={(e) => set({ regionId: e.target.value })}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {REGIONS.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name} 险{'★'.repeat(r.danger)}
-            </option>
-          ))}
-        </select>
-      )}
-    </span>
-  );
-}
 
 export function Disciples() {
   const { g, act, openDisciple } = useGame();
   const ds = alive(g);
+  const [training, setTraining] = useState(true);
   const { sorted, header } = useSort(
     ds,
     {
@@ -128,8 +48,24 @@ export function Disciples() {
     <div>
       <div className="row">
         <h2>
-          弟子名册（{ds.length}/{capacity(g)}）
+          {training ? '弟子培养' : '弟子名册'}（{ds.length}/{capacity(g)}）
         </h2>
+        <div className="row" role="group" aria-label="弟子视图">
+          <button
+            className={training ? 'small primary' : 'small'}
+            aria-pressed={training}
+            onClick={() => setTraining(true)}
+          >
+            培养面板
+          </button>
+          <button
+            className={training ? 'small' : 'small primary'}
+            aria-pressed={!training}
+            onClick={() => setTraining(false)}
+          >
+            属性名册
+          </button>
+        </div>
         <span className="sp" />
         <span className="dim">批量：</span>
         {(['修炼', '休养', '农耕', '经营'] as TaskKind[]).map((k) => (
@@ -154,82 +90,88 @@ export function Disciples() {
           伤者休养
         </button>
       </div>
-      <TableScroll label="弟子名册" card>
-        <table>
-          <thead>
-            <tr>
-              {header('name', '姓名')}
-              {header('rank', '身份')}
-              {header('age', '年龄')}
-              {header('realm', '境界/修为')}
-              {header('apt', '资质')}
-              {ATTR_KEYS.map((k) => header(k, ATTR_NAMES[k]))}
-              {header('power', '战力')}
-              {header('stamina', '体力')}
-              {header('injury', '伤势')}
-              {header('mood', '心情')}
-              {header('loyalty', '忠诚')}
-              <th>差事</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((d) => (
-              <tr key={d.id} className="click" onClick={() => openDisciple(d.id)}>
-                <td>
-                  <button
-                    className="quiet inline-action"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      openDisciple(d.id);
-                    }}
-                  >
-                    {d.name}
-                  </button>
-                  <span className="faint"> {d.gender}</span>
-                  {g.tournamentEntrants.includes(d.id) && (
-                    <span className="gold" title="武林大会参赛">
-                      {' '}
-                      ⚑
-                    </span>
-                  )}
-                </td>
-                <td className={d.rank === '掌门' ? 'gold' : ''}>{d.rank}</td>
-                <td>{d.age}</td>
-                <td>
-                  <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                    <Realm r={d.realm} />
-                    <Bar
-                      v={d.cultivation}
-                      max={REALMS[d.realm].need ?? Infinity}
-                      w={50}
-                      color={d.cultivation >= (REALMS[d.realm].need ?? Infinity) ? 'var(--red)' : 'var(--gold)'}
-                    />
-                  </div>
-                </td>
-                <td>
-                  <AptTag attrs={d.attrs} />
-                </td>
-                {ATTR_KEYS.map((k) => (
-                  <td key={k} style={{ color: attrColor(d.attrs[k]) }}>
-                    {d.attrs[k]}
-                  </td>
+      {training ? (
+        <TrainingPanel members={ds} />
+      ) : (
+        <>
+          <TableScroll label="弟子名册" card>
+            <table>
+              <thead>
+                <tr>
+                  {header('name', '姓名')}
+                  {header('rank', '身份')}
+                  {header('age', '年龄')}
+                  {header('realm', '境界/修为')}
+                  {header('apt', '资质')}
+                  {ATTR_KEYS.map((k) => header(k, ATTR_NAMES[k]))}
+                  {header('power', '战力')}
+                  {header('stamina', '体力')}
+                  {header('injury', '伤势')}
+                  {header('mood', '心情')}
+                  {header('loyalty', '忠诚')}
+                  <th>差事</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((d) => (
+                  <tr key={d.id} className="click" onClick={() => openDisciple(d.id)}>
+                    <td>
+                      <button
+                        className="quiet inline-action"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openDisciple(d.id);
+                        }}
+                      >
+                        {d.name}
+                      </button>
+                      <span className="faint"> {d.gender}</span>
+                      {g.tournamentEntrants.includes(d.id) && (
+                        <span className="gold" title="武林大会参赛">
+                          {' '}
+                          ⚑
+                        </span>
+                      )}
+                    </td>
+                    <td className={d.rank === '掌门' ? 'gold' : ''}>{d.rank}</td>
+                    <td>{d.age}</td>
+                    <td>
+                      <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                        <Realm r={d.realm} />
+                        <Bar
+                          v={d.cultivation}
+                          max={REALMS[d.realm].need ?? Infinity}
+                          w={50}
+                          color={d.cultivation >= (REALMS[d.realm].need ?? Infinity) ? 'var(--red)' : 'var(--gold)'}
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <AptTag attrs={d.attrs} />
+                    </td>
+                    {ATTR_KEYS.map((k) => (
+                      <td key={k} style={{ color: attrColor(d.attrs[k]) }}>
+                        {d.attrs[k]}
+                      </td>
+                    ))}
+                    <td>{powerScore(g, d)}</td>
+                    <td style={{ color: goodColor(d.stamina) }}>{Math.round(d.stamina)}</td>
+                    <td style={{ color: warnColor(d.injury) }}>{Math.round(d.injury)}</td>
+                    <td style={{ color: goodColor(d.mood) }}>{Math.round(d.mood)}</td>
+                    <td style={{ color: goodColor(d.loyalty) }}>{Math.round(d.loyalty)}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <TaskCell d={d} />
+                    </td>
+                  </tr>
                 ))}
-                <td>{powerScore(g, d)}</td>
-                <td style={{ color: goodColor(d.stamina) }}>{Math.round(d.stamina)}</td>
-                <td style={{ color: warnColor(d.injury) }}>{Math.round(d.injury)}</td>
-                <td style={{ color: goodColor(d.mood) }}>{Math.round(d.mood)}</td>
-                <td style={{ color: goodColor(d.loyalty) }}>{Math.round(d.loyalty)}</td>
-                <td onClick={(e) => e.stopPropagation()}>
-                  <TaskCell d={d} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableScroll>
-      <p className="faint meta">
-        点击行查看详情。属性颜色：灰&lt;40 白 蓝≥55 紫≥70 橙≥85。修为条变红表示已达瓶颈，伤势≤50 时每旬自动冲关。
-      </p>
+              </tbody>
+            </table>
+          </TableScroll>
+          <p className="faint meta">
+            点击行查看详情。属性颜色：灰&lt;40 白 蓝≥55 紫≥70 橙≥85。修为条变红表示已达瓶颈，伤势≤50 时每旬自动冲关。
+          </p>
+        </>
+      )}
     </div>
   );
 }

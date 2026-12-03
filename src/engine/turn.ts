@@ -3,7 +3,7 @@ import { farmOutput, fieldOutput, maintenance, marketOutput, rankWage, restInjur
 import { ITEMS, ITEM_MAP } from '../data/items';
 import { skillDef } from './skillCatalog';
 import { REGION_MAP } from '../data/world';
-import { addHistory, canLearn, cultivateRate, learnRate, mainNeigong, maxNeili, traitMod, turnLabel } from './disciple';
+import { addHistory, breakthroughChance, maxNeili, traitMod, turnLabel } from './disciple';
 import { die, expeditionTurn, levelUps } from './expedition';
 import { decisionActor, decisionStep, expireDecisions, offerSectEvent } from './decisions';
 import { finishRetreat, retreatTurn } from './leadership';
@@ -11,6 +11,7 @@ import { adjustResource, openLedgerMonth, RESOURCE_NAMES } from './ledger';
 import { detachRelations, masterBreakthrough, monthlyRelations, rivalTraining } from './relations';
 import { chance, clamp, pick, randInt, weighted } from './rng';
 import { runTournament } from './tournament';
+import { trainingContext, trainingPlan } from './training';
 import type { Disciple, GameState } from './types';
 import {
   alive,
@@ -59,16 +60,7 @@ export function advanceTurn(g: GameState) {
   const prod = { grain: 0, silver: 0, herbs: 0, iron: 0 };
   const report: string[] = [];
 
-  // —— 传功加成：skillId -> 最高加成
-  const teach: Record<string, { bonus: number; level: number; id: string }> = {};
-  for (const d of ds) {
-    if (d.task.kind !== '传功' || !d.task.skillId || d.expedition || d.injury >= 80) continue;
-    const s = d.skills.find((x) => x.id === d.task.skillId);
-    if (!s) continue;
-    const bonus = 0.3 + s.level * 0.06 + d.attrs.wuxing / 200;
-    if (!teach[s.id] || teach[s.id].bonus < bonus) teach[s.id] = { bonus, level: s.level, id: d.id };
-  }
-
+  const training = trainingContext(ds);
   for (const d of ds) {
     if (!d.alive || retreatTurn(g, d)) continue;
     // 历练中
@@ -76,75 +68,54 @@ export function advanceTurn(g: GameState) {
       expeditionTurn(g, d);
       continue;
     }
-    let kind = d.task.kind;
-    if (d.injury >= 80 && kind !== '休养') {
-      kind = '休养';
-      log(g, '人事', `${d.name}伤势过重，只能卧床休养。`);
-    } else if (d.stamina <= 5 && kind !== '休养') {
-      kind = '休养';
-      log(g, '人事', `${d.name}体力透支，被迫休息。`);
-    }
+    const { kind, rest, practice, growth } = trainingPlan(g, d, training);
+    if (rest) log(g, '人事', d.name + rest);
 
     const labor = 1 + traitMod(d, 'labor');
     const { cultivation, neili, stamina, injury, mood } = d;
     const skillId = kind === '研习' ? d.task.skillId : kind === '修炼' ? d.mainNeigong : undefined;
     const learned = skillId ? d.skills.find((s) => s.id === skillId) : undefined;
     const skillPoints = learned ? learned.level * 100 + learned.progress : 0;
+    d.cultivation += growth;
     switch (kind) {
       case '修炼': {
         trained.add(d.id);
-        const r = cultivateRate(g, d).value;
-        d.cultivation += r;
         d.neili = Math.min(maxNeili(g, d), d.neili + Math.round(maxNeili(g, d) * 0.15));
-        const ng = mainNeigong(d);
-        if (ng && !canLearn(d, skillDef(g, ng.id))) {
-          ng.progress += learnRate(g, d, skillDef(g, ng.id)) * 0.3;
+        if (practice?.learned && !practice.block) {
+          practice.learned.progress += practice.gain;
           levelUps(g, d);
         }
         break;
       }
       case '研习': {
-        const def = d.task.skillId ? skillDef(g, d.task.skillId) : undefined;
-        if (!def || !g.library.includes(def.id)) {
-          d.cultivation += 3;
-          break;
-        }
-        const blocked = canLearn(d, def);
-        if (blocked) {
+        if (!practice) break;
+        const { def, block, gain } = practice;
+        if (block) {
           d.task = { kind: '修炼' };
-          log(g, '研习', `${d.name}停止研习《${def.name}》（${blocked}），改为修炼。`);
+          log(g, '研习', `${d.name}停止研习《${def.name}》（${block}），改为修炼。`);
           break;
         }
-        let s = d.skills.find((x) => x.id === def.id);
+        let s = practice.learned;
         if (!s) {
           s = { id: def.id, level: 0, progress: 0 };
           d.skills.push(s);
         }
-        const t = teach[def.id];
         trained.add(d.id);
-        const master = ds.find((m) => m.id === d.masterId && m.alive && !m.expedition && m.injury < 80);
-        const mentorBonus = master?.skills.some((skill) => skill.id === def.id && skill.level > 0) ? 0.4 : 0;
-        const bonus = Math.max(mentorBonus, t && t.id !== d.id && t.level > s.level ? t.bonus : 0);
-        s.progress += learnRate(g, d, def, bonus);
-        d.cultivation += 4;
+        s.progress += gain;
         levelUps(g, d);
         break;
       }
       case '农耕':
         prod.grain += farmOutput(d, g.buildings['农田']);
-        d.cultivation += 2;
         break;
       case '经营':
         prod.silver += tradeOutput(d, g.buildings['坊市']);
-        d.cultivation += 1;
         break;
       case '采药':
         prod.herbs += (2 + d.attrs.fuyuan / 20 + d.attrs.wuxing / 25) * (1 + g.buildings['药圃'] * 0.1) * labor;
-        d.cultivation += 2;
         break;
       case '采矿':
         prod.iron += (2 + d.attrs.bili / 15) * labor;
-        d.cultivation += 2;
         break;
       case '休养': {
         d.injury = restInjury(d, d.injury);
@@ -156,7 +127,6 @@ export function advanceTurn(g: GameState) {
         break;
       }
       case '传功':
-        d.cultivation += 5;
         d.mood = clamp(d.mood + 1, 0, 100);
         break;
       case '历练': {
@@ -317,18 +287,8 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
   if (d.realm >= REALMS.length - 1) return;
   const need = REALMS[d.realm].need;
   if (need === null || d.cultivation < need || d.injury > 50 || d.expedition) return;
-  const ng = mainNeigong(d);
-  const p = clamp(
-    REALMS[d.realm].base +
-      (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002 +
-      (ng ? skillDef(g, ng.id).grade * 0.03 : 0) +
-      g.buildings['练武场'] * 0.01 +
-      traitMod(d, 'breakthrough') +
-      d.btBoost +
-      d.bottleneck * 0.03,
-    0.02,
-    0.98,
-  );
+  const p = breakthroughChance(g, d);
+  if (p === null) return;
   d.btBoost = 0;
   if (chance(g, p)) {
     d.cultivation -= need;

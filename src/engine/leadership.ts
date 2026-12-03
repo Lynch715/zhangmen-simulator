@@ -1,5 +1,5 @@
-import { cultivateRate } from './disciple';
 import { clamp } from './rng';
+import { retreatGrowth } from './training';
 import type { Disciple, GameState } from './types';
 import { alive, leader, log } from './world';
 
@@ -38,7 +38,7 @@ export function preside(g: GameState) {
 
 export function retreatTurn(g: GameState, d: Disciple) {
   if (g.retreat?.discipleId !== d.id) return false;
-  const gain = cultivateRate(g, d).value * 3;
+  const gain = retreatGrowth(g, d);
   d.cultivation += gain;
   d.stamina = clamp(d.stamina + 5, 0, 100);
   log(g, '修炼', `${d.name}闭关静修，修为 +${gain}。`);

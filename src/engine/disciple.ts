@@ -144,6 +144,23 @@ export function learnRate(g: GameState, d: Disciple, s: SkillDef, teacherBonus =
   return Math.max(0.5, Math.round(v * 10) / 10);
 }
 
+export function breakthroughChance(g: GameState, d: Disciple) {
+  const realm = REALMS[d.realm];
+  if (d.realm >= REALMS.length - 1 || realm.need === null) return null;
+  const ng = mainNeigong(d);
+  return clamp(
+    realm.base +
+      (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002 +
+      (ng ? skillDef(g, ng.id).grade * 0.03 : 0) +
+      g.buildings['练武场'] * 0.01 +
+      traitMod(d, 'breakthrough') +
+      d.btBoost +
+      d.bottleneck * 0.03,
+    0.02,
+    0.98,
+  );
+}
+
 export function canLearn(d: Disciple, s: SkillDef): string | null {
   const cur = d.skills.find((x) => x.id === s.id);
   if (cur && cur.level >= s.maxLevel) return '已臻化境';

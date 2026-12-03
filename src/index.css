@@ -445,6 +445,27 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
+.task-selects {
+  gap: 4px;
+}
+
+.training-table td {
+  vertical-align: top;
+}
+
+.training-table .bar {
+  margin-top: 5px;
+}
+
+.training-table .task-selects {
+  max-width: 9rem;
+}
+
+.training-note {
+  max-width: 11rem;
+  white-space: normal;
+}
+
 tr.click {
   cursor: pointer;
 }
