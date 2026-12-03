@@ -1,5 +1,5 @@
 import { BALANCE } from '../data/core';
-import { SKILL_MAP } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { fight, applyAftermath, toFighter } from './combat';
 import { powerScore, turnLabel } from './disciple';
 import { die } from './expedition';
@@ -10,10 +10,10 @@ import { libraryCap, log } from './world';
 const TEAM_SIZE = 5;
 const WAR_TRUCE = 72;
 
-export function warTeam(members: Disciple[]) {
+export function warTeam(g: GameState, members: Disciple[]) {
   return members
     .filter((d) => d.alive && !d.expedition && d.injury < 80)
-    .sort((a, b) => powerScore(b) - powerScore(a))
+    .sort((a, b) => powerScore(g, b) - powerScore(g, a))
     .slice(0, TEAM_SIZE);
 }
 
@@ -21,8 +21,11 @@ export function canDeclareWar(g: GameState, rival: RivalSect) {
   if (rival.relation > -60 || rival.allied) return '关系须降至 -60 且无盟约';
   if (g.turn < (rival.warUntil ?? 0)) return '双方仍在休战';
   if (
-    warTeam(g.disciples.filter((d) => d.id !== g.retreat?.discipleId)).length < TEAM_SIZE ||
-    warTeam(rival.members).length < TEAM_SIZE
+    warTeam(
+      g,
+      g.disciples.filter((d) => d.id !== g.retreat?.discipleId),
+    ).length < TEAM_SIZE ||
+    warTeam(g, rival.members).length < TEAM_SIZE
   )
     return '双方须各有五人可迎战';
   return '';
@@ -41,11 +44,14 @@ export function considerRaid(g: GameState, rival: RivalSect) {
 }
 
 function runWar(g: GameState, rival: RivalSect, defending: boolean) {
-  const a = warTeam(g.disciples.filter((d) => d.id !== g.retreat?.discipleId)),
-    b = warTeam(rival.members);
+  const a = warTeam(
+      g,
+      g.disciples.filter((d) => d.id !== g.retreat?.discipleId),
+    ),
+    b = warTeam(g, rival.members);
   const guard = defending ? 1 + (g.buildings['护山大阵'] * BALANCE.defensePerLevel) / 100 : 1;
-  const playerFighters = a.map((d) => toFighter(d, guard));
-  const rivalFighters = b.map((d) => toFighter(d));
+  const playerFighters = a.map((d) => toFighter(g, d, guard));
+  const rivalFighters = b.map((d) => toFighter(g, d));
   const detail = [
     `${defending ? rival.name + '来攻山' : g.sectName + '宣战'} · ${turnLabel(g.turn)}`,
     `${g.sectName}出战：${a.map((d) => d.name).join('、')}`,
@@ -63,8 +69,8 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
       bStart = B.hp / B.maxHp;
     const result = fight(g, A, B, `${d.name} 对阵 ${enemy.name}`);
     detail.push(...result.log);
-    applyAftermath(d, A, 1 - aStart + result.hpRatio[0], true);
-    applyAftermath(enemy, B, 1 - bStart + result.hpRatio[1], true);
+    applyAftermath(g, d, A, 1 - aStart + result.hpRatio[0], true);
+    applyAftermath(g, enemy, B, 1 - bStart + result.hpRatio[1], true);
     if (result.winner === 0) {
       d.wins++;
       enemy.losses++;
@@ -111,7 +117,7 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
     if (skills.length && g.library.length < libraryCap(g)) {
       report.lootSkill = pick(g, skills);
       g.library.push(report.lootSkill);
-      detail.push(`缴得抄本《${SKILL_MAP[report.lootSkill].name}》。`);
+      detail.push(`缴得抄本《${skillDef(g, report.lootSkill).name}》。`);
     }
     report.concessions = skills.filter((id) => id !== report.lootSkill);
   } else {
@@ -122,12 +128,12 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
     rival.fame += fame;
     g.warPenaltyUntil = Math.max(g.warPenaltyUntil, g.turn + 36);
     detail.push(`本派损失 ${silver} 两，声望 -${fame}，门派排行战力一年内下降 8%。`);
-    const pool = g.library.filter((id) => SKILL_MAP[id].grade >= 2);
+    const pool = g.library.filter((id) => skillDef(g, id).grade >= 2);
     if (pool.length) {
       report.lootSkill = pick(g, pool);
       g.library = g.library.filter((id) => id !== report.lootSkill);
       if (!rival.skills.includes(report.lootSkill)) rival.skills.push(report.lootSkill);
-      detail.push(`《${SKILL_MAP[report.lootSkill].name}》被对方夺走。`);
+      detail.push(`《${skillDef(g, report.lootSkill).name}》被对方夺走。`);
     }
   }
   rival.relation = clamp(rival.relation - 10, -100, 100);
@@ -145,7 +151,7 @@ export function demandManual(g: GameState, warId: number, skillId: string) {
   if (g.library.length >= libraryCap(g)) return '×藏经阁已满';
   report.claimedSkill = skillId;
   g.library.push(skillId);
-  const text = `${report.rivalName}依战后约定割让《${SKILL_MAP[skillId].name}》抄本。`;
+  const text = `${report.rivalName}依战后约定割让《${skillDef(g, skillId).name}》抄本。`;
   report.detail.push(text);
   log(g, '战事', text, undefined, true);
   return text;

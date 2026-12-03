@@ -36,6 +36,16 @@ export interface SkillDef {
   desc: string;
 }
 
+export type CreationStyle = '传习' | '精研';
+
+export interface AuthoredSkill {
+  definition: SkillDef;
+  author: string;
+  source: string;
+  style: CreationStyle;
+  turn: number;
+}
+
 export interface LearnedSkill {
   id: string;
   level: number;
@@ -225,6 +235,7 @@ export interface GameState {
   items: Record<string, number>;
   buildings: Record<BuildingId, number>;
   library: string[];
+  authoredSkills: Record<string, AuthoredSkill>;
   disciples: Disciple[];
   graveyard: Disciple[];
   candidates: Candidate[];

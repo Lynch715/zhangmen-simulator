@@ -1,6 +1,6 @@
 import { APTITUDES, ATTR_KEYS, MONTHS, REALMS, RANKS, XUN } from '../data/core';
 import { FEMALE_CHARS, MALE_CHARS, SURNAMES } from '../data/names';
-import { SKILL_MAP } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { TRAITS, TRAIT_MAP, type TraitDef } from '../data/traits';
 import { ITEM_MAP } from '../data/items';
 import { chance, clamp, gauss, pick, rand, randInt } from './rng';
@@ -71,24 +71,24 @@ export function genDisciple(g: GameState, o: GenOpts = {}): Disciple {
     sectId: o.sectId,
   };
   for (const sid of o.skills ?? []) {
-    const s = SKILL_MAP[sid];
+    const s = skillDef(g, sid);
     if (!s) continue;
     const cap = Math.min(s.maxLevel, Math.max(1, Math.round(realm * 1.6 + 1 + rand(g) * 2 - s.grade * 0.5)));
     d.skills.push({ id: sid, level: cap, progress: 0 });
   }
-  autoMainNeigong(d);
-  d.neili = maxNeili(d);
+  autoMainNeigong(g, d);
+  d.neili = maxNeili(g, d);
   return d;
 }
 
-export function autoMainNeigong(d: Disciple) {
-  const ng = d.skills.filter((s) => s.level > 0 && SKILL_MAP[s.id].type === '内功');
+export function autoMainNeigong(g: GameState, d: Disciple) {
+  const ng = d.skills.filter((s) => s.level > 0 && skillDef(g, s.id).type === '内功');
   if (!ng.length) {
     d.mainNeigong = undefined;
     return;
   }
   if (d.mainNeigong && ng.some((s) => s.id === d.mainNeigong)) return;
-  ng.sort((a, b) => SKILL_MAP[b.id].power * b.level - SKILL_MAP[a.id].power * a.level);
+  ng.sort((a, b) => skillDef(g, b.id).power * b.level - skillDef(g, a.id).power * a.level);
   d.mainNeigong = ng[0].id;
 }
 
@@ -107,15 +107,15 @@ export function maxHp(d: Disciple) {
 export function mainNeigong(d: Disciple) {
   return d.mainNeigong ? d.skills.find((s) => s.id === d.mainNeigong) : undefined;
 }
-export function maxNeili(d: Disciple) {
+export function maxNeili(g: GameState, d: Disciple) {
   const ng = mainNeigong(d);
-  const bonus = ng ? SKILL_MAP[ng.id].power * ng.level : 0;
+  const bonus = ng ? skillDef(g, ng.id).power * ng.level : 0;
   return Math.round(REALMS[d.realm].neili + bonus + d.attrs.gengu * 0.5);
 }
 
 export function cultivateRate(g: GameState, d: Disciple) {
   const ng = mainNeigong(d);
-  const ngBonus = ng ? (SKILL_MAP[ng.id].cultivateBonus ?? 0) * ng.level : 0;
+  const ngBonus = ng ? (skillDef(g, ng.id).cultivateBonus ?? 0) * ng.level : 0;
   const parts = {
     base: 10 + d.realm * 4,
     attr: 0.6 + d.attrs.gengu / 100 + d.attrs.wuxing / 200,
@@ -147,6 +147,10 @@ export function learnRate(g: GameState, d: Disciple, s: SkillDef, teacherBonus =
 export function canLearn(d: Disciple, s: SkillDef): string | null {
   const cur = d.skills.find((x) => x.id === s.id);
   if (cur && cur.level >= s.maxLevel) return '已臻化境';
+  return studyRequirements(d, s);
+}
+
+export function studyRequirements(d: Disciple, s: SkillDef): string | null {
   if (s.grade > RANKS[d.rank].gradeCap) return `身份不足（${d.rank}限${RANKS[d.rank].gradeCap}品）`;
   if (s.req?.realm && d.realm < s.req.realm) return `需${REALMS[s.req.realm].name}`;
   for (const [k, v] of Object.entries(s.req?.attrs ?? {})) {
@@ -156,17 +160,17 @@ export function canLearn(d: Disciple, s: SkillDef): string | null {
 }
 
 /** 战力评估（用于排行与 AI） */
-export function powerScore(d: Disciple) {
+export function powerScore(g: GameState, d: Disciple) {
   const mult = REALMS[d.realm].mult;
   let best = 5;
   for (const s of d.skills) {
-    const def = SKILL_MAP[s.id];
+    const def = skillDef(g, s.id);
     if (s.level <= 0 || def.type === '内功' || def.type === '轻功') continue;
     const p = def.power * (1 + s.level * 0.12) * attrFactor(d, def);
     best = Math.max(best, p);
   }
   const w = d.weapon ? (ITEM_MAP[d.weapon]?.weapon?.atk ?? 0) : 0;
-  return Math.round(((best + w) * mult * Math.sqrt(maxHp(d))) / 3 + maxNeili(d) / 10);
+  return Math.round(((best + w) * mult * Math.sqrt(maxHp(d))) / 3 + maxNeili(g, d) / 10);
 }
 export function attrFactor(d: Disciple, s: SkillDef) {
   let sum = 0,

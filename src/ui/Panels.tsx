@@ -12,7 +12,8 @@ import {
 } from '../data/core';
 import { buildingCost, buildingEffect, forecastUpgrade, maintenance } from '../engine/economy';
 import { ITEMS, ITEM_MAP } from '../data/items';
-import { GRADE_NAMES, GRADE_PRICE, SKILL_MAP } from '../data/skills';
+import { GRADE_NAMES, GRADE_PRICE } from '../data/skills';
+import { skillDef } from '../engine/skillCatalog';
 import { TRAIT_MAP } from '../data/traits';
 import { REGIONS } from '../data/world';
 import { canLearn, turnLabel } from '../engine/disciple';
@@ -53,6 +54,7 @@ import { Bar, Realm } from './common';
 import { useGame } from './context';
 import { attrColor } from './format';
 import { Finance, UpgradeReserve } from './Finance';
+import { CreationPanel } from './CreationPanel';
 
 // ===== 总览 =====
 export function Overview() {
@@ -229,7 +231,7 @@ export function Recruit() {
                     </span>
                   ))}
                 </td>
-                <td className="dim">{c.disciple.skills.map((s) => SKILL_MAP[s.id].name).join('、') || '—'}</td>
+                <td className="dim">{c.disciple.skills.map((s) => skillDef(g, s.id).name).join('、') || '—'}</td>
                 <td>{c.cost}</td>
                 <td>
                   <button onClick={() => act((g) => recruit(g, i))}>收为弟子</button>
@@ -248,12 +250,13 @@ export function Recruit() {
 export function Library() {
   const { g, act } = useGame();
   const ds = alive(g);
-  const list = [...g.library].sort((a, b) => SKILL_MAP[b].grade - SKILL_MAP[a].grade);
+  const list = [...g.library].sort((a, b) => skillDef(g, b).grade - skillDef(g, a).grade);
   return (
     <div>
       <h2>
         藏经阁（{g.library.length}/{libraryCap(g)}）
       </h2>
+      <CreationPanel />
       <div className="card">
         <table>
           <thead>
@@ -274,13 +277,21 @@ export function Library() {
           </thead>
           <tbody>
             {list.map((id) => {
-              const s = SKILL_MAP[id];
+              const s = skillDef(g, id);
+              const authored = g.authoredSkills[id];
               const learned = ds.filter((d) => d.skills.some((x) => x.id === id && x.level > 0));
               const learning = ds.filter((d) => d.task.kind === '研习' && d.task.skillId === id);
               const can = ds.filter((d) => !canLearn(d, s)).length;
               return (
                 <tr key={id} title={s.desc}>
-                  <td className="gold">{s.name}</td>
+                  <td className="gold">
+                    {s.name}
+                    {authored && (
+                      <span className="tag" title={`${authored.author}由《${authored.source}》推演`}>
+                        自创 · {authored.style}
+                      </span>
+                    )}
+                  </td>
                   <td>{GRADE_NAMES[s.grade]}</td>
                   <td>{s.type}</td>
                   <td className={s.align === '正' ? 'blue' : s.align === '邪' ? 'red' : 'dim'}>{s.align}</td>
@@ -480,7 +491,7 @@ export function Storage() {
             <table>
               <tbody>
                 {g.market.skills.map((id) => {
-                  const s = SKILL_MAP[id];
+                  const s = skillDef(g, id);
                   return (
                     <tr key={id} title={s.desc}>
                       <td className="gold">{s.name}</td>
@@ -632,7 +643,7 @@ export function Jianghu() {
                     >
                       {Math.round(r.relation)}
                     </td>
-                    <td className="dim">{r.skills.map((s) => SKILL_MAP[s].name).join('、')}</td>
+                    <td className="dim">{r.skills.map((s) => skillDef(g, s).name).join('、')}</td>
                     <td>
                       <div className="row" style={{ flexWrap: 'nowrap', gap: 4 }}>
                         <button className="small" onClick={() => act((g) => gift(g, r.id))}>
@@ -676,7 +687,7 @@ export function Jianghu() {
                               .filter((s) => !g.library.includes(s))
                               .map((s) => (
                                 <option key={s} value={s}>
-                                  {SKILL_MAP[s].name}（{Math.round(GRADE_PRICE[SKILL_MAP[s].grade] * 0.6)}两）
+                                  {skillDef(g, s).name}（{Math.round(GRADE_PRICE[skillDef(g, s).grade] * 0.6)}两）
                                 </option>
                               ))}
                           </select>
@@ -989,7 +1000,7 @@ export function Wars() {
             <span className={w.won ? 'gold' : 'red'}>{w.won ? '胜' : '负'}</span>
           </div>
           {w.claimedSkill ? (
-            <p>已割得《{SKILL_MAP[w.claimedSkill].name}》</p>
+            <p>已割得《{skillDef(g, w.claimedSkill).name}》</p>
           ) : (
             w.concessions.some((id) => !g.library.includes(id)) && (
               <p>
@@ -1004,7 +1015,7 @@ export function Wars() {
                       .filter((id) => !g.library.includes(id))
                       .map((id) => (
                         <option key={id} value={id}>
-                          {SKILL_MAP[id].name}
+                          {skillDef(g, id).name}
                         </option>
                       ))}
                   </select>

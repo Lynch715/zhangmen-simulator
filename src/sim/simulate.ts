@@ -7,9 +7,10 @@ import { DATA_TABLES, installBaseData } from '../engine/gameData';
 import { BALANCE, REALMS, BUILDING_IDS } from '../data/core';
 import { buildingCost, wageFor } from '../engine/economy';
 import { ITEM_MAP } from '../data/items';
-import { SKILL_MAP } from '../data/skills';
+import { skillDef } from '../engine/skillCatalog';
 import { REGIONS } from '../data/world';
 import { chooseDecision, decisionBlock, decisionStep } from '../engine/decisions';
+import { createSkill, creationBlock, creationCandidates, creationCost } from '../engine/creation';
 import { preside, startRetreat } from '../engine/leadership';
 import { assignMaster } from '../engine/relations';
 import { canDeclareWar, declareWar, demandManual, warTeam } from '../engine/war';
@@ -71,6 +72,14 @@ function ai(g: GameState) {
     chooseDecision(g, p.id, chooseSafe ? 1 : 0);
   }
   const ds = alive(g);
+  if (g.turn >= 36 * 10 && g.turn % 3 === 0 && !Object.keys(g.authoredSkills).length && !creationBlock(g)) {
+    const choice = creationCandidates(g)
+      .flatMap(({ author, sources }) => sources.map((source) => ({ author, source, cost: creationCost(source.grade) })))
+      .find(({ author, cost }) => g.res.silver >= cost.silver + 2500 && author.cultivation >= cost.cultivation + 200);
+    if (choice) {
+      createSkill(g, { authorId: choice.author.id, sourceId: choice.source.id, name: '青云会心诀', style: '传习' });
+    }
+  }
   // 招徒：挑资质好的
   const cands = g.candidates
     .map((c, i) => ({ c, i, v: Object.values(c.view).reduce((s, r) => s + r[0] + r[1], 0) }))
@@ -96,11 +105,11 @@ function ai(g: GameState) {
     const recipe = g.buildings['丹房'] >= 4 && g.res.herbs > 250 ? 'yanshou' : 'yijin';
     if (g.alchemyRecipe !== recipe) chooseAlchemy(g, recipe);
   }
-  const best = [...ds].sort((a, b) => powerScore(b) - powerScore(a));
+  const best = [...ds].sort((a, b) => powerScore(g, b) - powerScore(g, a));
   const champion = best[0];
   const matchesWeapon = (id: string) => {
     const weapon = ITEM_MAP[id].weapon;
-    return weapon && champion.skills.some((s) => s.level > 0 && SKILL_MAP[s.id].type === weapon.type);
+    return weapon && champion.skills.some((s) => s.level > 0 && skillDef(g, s.id).type === weapon.type);
   };
   if (g.turn % 3 === 0) {
     if (g.res.herbs > 700 && g.res.silver < 1800) sellRes(g, 'herbs', 150);
@@ -126,7 +135,7 @@ function ai(g: GameState) {
         if (!buyItem(g, index).startsWith('×')) applyItem(g, champion, id);
       }
     }
-    const manual = g.market.skills.find((id) => SKILL_MAP[id].grade >= 3 && !g.library.includes(id));
+    const manual = g.market.skills.find((id) => skillDef(g, id).grade >= 3 && !g.library.includes(id));
     if (manual && g.res.silver > 6500) buySkill(g, manual);
     if (champion.attrs.gengu < 80 && g.items.yijin > 0) applyItem(g, champion, 'yijin');
     if (champion.lifespan - champion.age <= 8 && g.items.yanshou > 0) applyItem(g, champion, 'yanshou');
@@ -196,7 +205,7 @@ function ai(g: GameState) {
     if (g.items['peiyuan'] > 0 && d.realm >= 1) applyItem(g, d, 'peiyuan');
     // 研习可学的最好武学
     const learnable = g.library
-      .map((id) => SKILL_MAP[id])
+      .map((id) => skillDef(g, id))
       .filter((s) => !canLearn(d, s))
       .sort((a, b) => b.grade - a.grade);
     const r = rand(g);
@@ -208,7 +217,7 @@ function ai(g: GameState) {
     else d.task = { kind: '修炼' };
   }
   if (g.turn % 36 === 28 && g.turn > 108) {
-    const sumPower = (members: typeof ds) => warTeam(members).reduce((s, d) => s + powerScore(d), 0);
+    const sumPower = (members: typeof ds) => warTeam(g, members).reduce((s, d) => s + powerScore(g, d), 0);
     const war = g.rivals.find((r) => !canDeclareWar(g, r) && sumPower(ds) > sumPower(r.members) * 1.42);
     if (war) {
       declareWar(g, war.id);
@@ -249,7 +258,7 @@ for (const h of heroRanking(g, 12))
 console.log('本派:');
 for (const d of alive(g))
   console.log(
-    `  ${d.name} ${d.rank} ${REALMS[d.realm].name} 修为${Math.round(d.cultivation)} 战力${powerScore(d)} 忠${Math.round(d.loyalty)} 武学:${d.skills.map((s) => SKILL_MAP[s.id].name + s.level).join(',')} 月钱${wageFor(d.rank, d.realm)}`,
+    `  ${d.name} ${d.rank} ${REALMS[d.realm].name} 修为${Math.round(d.cultivation)} 战力${powerScore(g, d)} 忠${Math.round(d.loyalty)} 武学:${d.skills.map((s) => skillDef(g, s.id).name + s.level).join(',')} 月钱${wageFor(d.rank, d.realm)}`,
   );
 console.log(
   '新系统',
@@ -261,5 +270,7 @@ console.log(
   g.completedQuests.length,
   '盟友',
   g.rivals.filter((r) => r.allied).length,
+  '自创武学',
+  Object.keys(g.authoredSkills).length,
 );
 console.log('log entries', g.log.length, 'json KB', Math.round(JSON.stringify(g).length / 1024), 'ms', Date.now() - t0);

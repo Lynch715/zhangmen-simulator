@@ -140,6 +140,42 @@ const settings: Fields = {
   tournamentTurn: int(0, 35),
 };
 
+const skillDefinition = object({
+  id,
+  name: str,
+  type: skillType,
+  grade,
+  align,
+  scale: forKeys(keys, optional(number(0, 100))),
+  difficulty: number(0.01, 100),
+  maxLevel: int(1, 50),
+  power: amount,
+  cultivateBonus: optional(number(0, 5)),
+  moves: list(str),
+  ultimate: optional(str),
+  req: optional(object({ realm: optional(realm), attrs: optional(attrRequirements) })),
+  desc: str,
+});
+
+const authoredSkillEntry = object({
+  definition: skillDefinition,
+  author: str,
+  source: str,
+  style: oneOf(['传习', '精研']),
+  turn: int(0, Number.MAX_SAFE_INTEGER),
+});
+
+export function validateAuthoredSkills(input: unknown) {
+  const entries = Object.entries(record(input, '存档.authoredSkills'));
+  for (const [key, entry] of entries) {
+    const path = `存档.authoredSkills.${key}`;
+    if (!/^created-\d+$/.test(key)) invalid(path, '自创武学 ID 格式错误');
+    authoredSkillEntry(entry, path);
+    const definition = record(record(entry, path).definition, path + '.definition');
+    if (definition.id !== key) invalid(path + '.definition.id', '武学 ID 与索引不一致');
+  }
+}
+
 const schema = object({
   core: object({
     ATTR_NAMES: forKeys(keys, str),
@@ -186,25 +222,7 @@ const schema = object({
     MONTHS: list(str, 12, 12),
   }),
   skills: object({
-    SKILLS: list(
-      object({
-        id,
-        name: str,
-        type: skillType,
-        grade,
-        align,
-        scale: forKeys(keys, optional(number(0, 100))),
-        difficulty: number(0.01, 100),
-        maxLevel: int(1, 50),
-        power: amount,
-        cultivateBonus: optional(number(0, 5)),
-        moves: list(str),
-        ultimate: optional(str),
-        req: optional(object({ realm: optional(realm), attrs: optional(attrRequirements) })),
-        desc: str,
-      }),
-      1,
-    ),
+    SKILLS: list(skillDefinition, 1),
     GRADE_NAMES: list(
       (v, p) => {
         if (typeof v !== 'string') invalid(p, '须为文字');

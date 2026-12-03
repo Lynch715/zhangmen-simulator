@@ -29,7 +29,7 @@ export function runTournament(g: GameState) {
       r,
       members: r.members
         .filter((m) => m.alive && m.age < 46 && m.rank !== '掌门')
-        .sort((a, b) => powerScore(b) - powerScore(a)),
+        .sort((a, b) => powerScore(g, b) - powerScore(g, a)),
     }))
     .filter(({ members }) => members.length > 0);
   let extras = BRACKET_SIZE - entrants.length - delegations.length;
@@ -50,7 +50,7 @@ export function runTournament(g: GameState) {
     d.name = d.name + '（散人）';
     entrants.push({ d, sect: '江湖散人', player: false });
   }
-  for (const e of entrants) e.d.neili = maxNeili(e.d);
+  for (const e of entrants) e.d.neili = maxNeili(g, e.d);
   // 打乱
   for (let i = entrants.length - 1; i > 0; i--) {
     const j = randInt(g, 0, i);
@@ -68,13 +68,13 @@ export function runTournament(g: GameState) {
     for (let i = 0; i < cur.length; i += 2) {
       const a = cur[i],
         b = cur[i + 1];
-      const A = a.player ? sparringFighter(g, a.d) : toFighter(a.d);
-      const B = b.player ? sparringFighter(g, b.d) : toFighter(b.d);
+      const A = a.player ? sparringFighter(g, a.d) : toFighter(g, a.d);
+      const B = b.player ? sparringFighter(g, b.d) : toFighter(g, b.d);
       const res = fight(g, A, B, `武林大会${ROUND_NAMES[r]}：${a.d.name}（${a.sect}）vs ${b.d.name}（${b.sect}）`);
       const w = res.winner === 0 ? a : b,
         l = res.winner === 0 ? b : a;
-      applyAftermath(a.d, A, res.hpRatio[0], false);
-      applyAftermath(b.d, B, res.hpRatio[1], false);
+      applyAftermath(g, a.d, A, res.hpRatio[0], false);
+      applyAftermath(g, b.d, B, res.hpRatio[1], false);
       w.d.wins++;
       l.d.losses++;
       w.d.fame += 15 * (r + 1);

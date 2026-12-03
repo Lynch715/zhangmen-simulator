@@ -1,11 +1,14 @@
 import { BALANCE, BUILDING_IDS, RANKS, RANK_LIMITS } from '../data/core';
 import { buildingCost } from './economy';
 import { ITEM_MAP } from '../data/items';
-import { GRADE_PRICE, SKILL_MAP } from '../data/skills';
+import { GRADE_PRICE } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { SECTS } from '../data/world';
 import { addHistory, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { formAlliance } from './diplomacy';
+import { validateAuthoredSkills } from './dataSchema';
+import { creationCost } from './creation';
 import { detachRelations } from './relations';
 import { clamp, randInt } from './rng';
 import type { Alignment, BuildingId, Disciple, GameState, Rank } from './types';
@@ -25,7 +28,7 @@ import {
   trimLogDetails,
 } from './world';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export const ORIGINS: Record<
   Alignment,
@@ -76,6 +79,7 @@ export function newGame(
     items: { jinchuang: 3, peiyuan: 1 },
     buildings: Object.fromEntries(BUILDING_IDS.map((b) => [b, 0])) as Record<BuildingId, number>,
     library: [...o.library],
+    authoredSkills: {},
     disciples: [],
     graveyard: [],
     candidates: [],
@@ -192,7 +196,7 @@ export function chooseAlchemy(g: GameState, id?: string) {
 }
 
 export function buySkill(g: GameState, sid: string) {
-  const s = SKILL_MAP[sid];
+  const s = skillDef(g, sid);
   if (!s || !g.market.skills.includes(sid) || g.library.includes(sid)) return fail('无此秘籍在售');
   const price = marketPrice(g, GRADE_PRICE[s.grade]);
   if (g.res.silver < price) return fail('银两不足');
@@ -251,10 +255,15 @@ export function sellRes(g: GameState, k: keyof typeof RES_PRICE, n: number) {
   return text;
 }
 export function forgetSkill(g: GameState, sid: string) {
+  const skill = skillDef(g, sid);
+  if (!skill || !g.library.includes(sid)) return fail('藏经阁没有此秘籍');
+  const price = Object.hasOwn(g.authoredSkills, sid) ? creationCost(skill.grade).silver : GRADE_PRICE[skill.grade];
   g.library = g.library.filter((x) => x !== sid);
-  const v = Math.round(GRADE_PRICE[SKILL_MAP[sid].grade] * 0.4);
+  const v = Math.round(price * 0.4);
   g.res.silver += v;
-  return `《${SKILL_MAP[sid].name}》已转卖，得银${v}（已学弟子不受影响）`;
+  const text = `《${skill.name}》已转卖，得银${v}（已学弟子不受影响）`;
+  log(g, '经营', text);
+  return text;
 }
 
 export function gift(g: GameState, rid: string) {
@@ -289,13 +298,15 @@ export function visit(g: GameState, rid: string, did: string) {
   if (g.turn < r.cooldown) return fail('近期已拜访过');
   const opp = [...r.members]
     .filter((m) => m.alive)
-    .sort((a, b) => Math.abs(a.realm - d.realm) - Math.abs(b.realm - d.realm) || powerScore(b) - powerScore(a))[0];
+    .sort(
+      (a, b) => Math.abs(a.realm - d.realm) - Math.abs(b.realm - d.realm) || powerScore(g, b) - powerScore(g, a),
+    )[0];
   if (!opp) return fail('对方无人');
   r.cooldown = g.turn + 6;
   const A = sparringFighter(g, d),
-    B = toFighter(opp);
+    B = toFighter(g, opp);
   const res = fight(g, A, B, `${d.name}拜访${r.name}，与${opp.name}切磋`);
-  applyAftermath(d, A, res.hpRatio[0], false);
+  applyAftermath(g, d, A, res.hpRatio[0], false);
   const powerF = Math.sqrt(r.power);
   if (res.winner === 0) {
     const f = Math.round(powerF * 6 * (1 + (opp.realm - d.realm) * 0.5));
@@ -325,7 +336,7 @@ export function toggleEntrant(g: GameState, id: string) {
 export function exchangeSkill(g: GameState, rid: string, sid: string) {
   const r = g.rivals.find((x) => x.id === rid)!;
   if (!r.allied) return fail('需结盟');
-  const s = SKILL_MAP[sid];
+  const s = skillDef(g, sid);
   const price = Math.round(GRADE_PRICE[s.grade] * 0.6);
   if (g.res.silver < price) return fail(`需${price}两`);
   if (g.library.length >= libraryCap(g)) return fail('藏经阁已满');
@@ -431,6 +442,15 @@ export function migrateSave(raw: unknown): GameState | null {
   if (g.version === 6) {
     for (const rival of g.rivals) rival.invitationUntil ??= 0;
     g.version = 7;
+  }
+  if (g.version === 7) {
+    g.authoredSkills = {};
+    g.version = 8;
+  }
+  try {
+    validateAuthoredSkills(g.authoredSkills);
+  } catch {
+    return null;
   }
   return g;
 }

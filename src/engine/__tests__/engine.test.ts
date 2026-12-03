@@ -31,10 +31,10 @@ describe('战斗', () => {
     const g = start();
     const a = g.disciples[0];
     const b = { ...a, name: '对手', realm: a.realm - gap };
-    b.neili = maxNeili(b);
+    b.neili = maxNeili(g, b);
     let wins = 0;
     for (let i = 0; i < 500; i++) {
-      wins += Number(fight(g, toFighter(a), toFighter(b)).winner === 0);
+      wins += Number(fight(g, toFighter(g, a), toFighter(g, b)).winner === 0);
     }
     expect(wins / 500).toBeGreaterThan(low);
     expect(wins / 500).toBeLessThan(high);
@@ -76,7 +76,7 @@ describe('突破', () => {
       expect(d.realm).toBe(realm + 1);
       expect(d.cultivation).toBe(15);
       expect(d.lifespan).toBe(life + REALMS[d.realm].life);
-      expect(d.neili).toBe(maxNeili(d));
+      expect(d.neili).toBe(maxNeili(g, d));
       expect(d.fame - fame).toBe(d.realm ** 2 * 10);
       expect(g.fame - sectFame).toBe(d.realm ** 2 * 8);
       expect(g.stats.breakthroughs).toBe(1);

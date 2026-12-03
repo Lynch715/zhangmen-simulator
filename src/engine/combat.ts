@@ -1,6 +1,6 @@
 import { BALANCE, REALMS } from '../data/core';
 import { ITEM_MAP } from '../data/items';
-import { SKILL_MAP } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { attrFactor, mainNeigong, maxHp, maxNeili, traitMod } from './disciple';
 import { clamp, pick, rand } from './rng';
 import type { Disciple, GameState, SkillDef } from './types';
@@ -27,13 +27,13 @@ export interface Fighter {
   damageBonus?: number;
 }
 
-export function toFighter(d: Disciple, scale = 1): Fighter {
+export function toFighter(g: GameState, d: Disciple, scale = 1): Fighter {
   const mult = REALMS[d.realm].mult * scale;
   const attacks: Attack[] = [];
   let dodge = 0,
     init = 0;
   for (const s of d.skills) {
-    const def = SKILL_MAP[s.id];
+    const def = skillDef(g, s.id);
     if (s.level <= 0) continue;
     if (def.type === '轻功') {
       dodge = Math.max(dodge, (def.power * s.level) / 1000);
@@ -86,7 +86,7 @@ export function toFighter(d: Disciple, scale = 1): Fighter {
 }
 
 export function sparringFighter(g: GameState, d: Disciple): Fighter {
-  return { ...toFighter(d), damageBonus: (g.buildings['演武堂'] * BALANCE.sparringPerLevel) / 100 };
+  return { ...toFighter(g, d), damageBonus: (g.buildings['演武堂'] * BALANCE.sparringPerLevel) / 100 };
 }
 
 export interface FightResult {
@@ -169,8 +169,8 @@ export function fight(g: GameState, A: Fighter, B: Fighter, title?: string): Fig
 }
 
 /** 战斗后同步内力与伤势回弟子 */
-export function applyAftermath(d: Disciple, F: Fighter, hpRatio: number, lethal: boolean) {
-  d.neili = clamp(F.neili, 0, maxNeili(d));
+export function applyAftermath(g: GameState, d: Disciple, F: Fighter, hpRatio: number, lethal: boolean) {
+  d.neili = clamp(F.neili, 0, maxNeili(g, d));
   const loss = (1 - hpRatio) * (lethal ? 70 : 30);
   d.injury = clamp(Math.round(d.injury + loss), 0, 100);
 }

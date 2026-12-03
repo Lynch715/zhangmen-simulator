@@ -50,7 +50,7 @@ it('守擂者下一场继承上一场剩余气血与内力', () => {
 it.each([false, true])('护山大阵只提高守方登场气血（守山 %s）', (defending) => {
   const { g, rival } = matchup();
   g.buildings['护山大阵'] = 4;
-  const baseHp = toFighter(warTeam(g.disciples)[0]).hp;
+  const baseHp = toFighter(g, warTeam(g, g.disciples)[0]).hp;
   g.rngState = 7;
   if (defending) considerRaid(g, rival);
   else declareWar(g, rival.id);

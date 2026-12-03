@@ -1,7 +1,7 @@
 import { BALANCE, ATTR_KEYS, ATTR_NAMES, RANK_LOYALTY, REALMS, TASKS } from '../data/core';
 import { farmOutput, fieldOutput, maintenance, marketOutput, rankWage, restInjury, tradeOutput } from './economy';
 import { ITEMS, ITEM_MAP } from '../data/items';
-import { SKILL_MAP } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { REGION_MAP } from '../data/world';
 import { addHistory, canLearn, cultivateRate, learnRate, mainNeigong, maxNeili, traitMod, turnLabel } from './disciple';
 import { die, expeditionTurn, levelUps } from './expedition';
@@ -94,16 +94,16 @@ export function advanceTurn(g: GameState) {
         trained.add(d.id);
         const r = cultivateRate(g, d).value;
         d.cultivation += r;
-        d.neili = Math.min(maxNeili(d), d.neili + Math.round(maxNeili(d) * 0.15));
+        d.neili = Math.min(maxNeili(g, d), d.neili + Math.round(maxNeili(g, d) * 0.15));
         const ng = mainNeigong(d);
-        if (ng && !canLearn(d, SKILL_MAP[ng.id])) {
-          ng.progress += learnRate(g, d, SKILL_MAP[ng.id]) * 0.3;
+        if (ng && !canLearn(d, skillDef(g, ng.id))) {
+          ng.progress += learnRate(g, d, skillDef(g, ng.id)) * 0.3;
           levelUps(g, d);
         }
         break;
       }
       case '研习': {
-        const def = d.task.skillId ? SKILL_MAP[d.task.skillId] : undefined;
+        const def = d.task.skillId ? skillDef(g, d.task.skillId) : undefined;
         if (!def || !g.library.includes(def.id)) {
           d.cultivation += 3;
           break;
@@ -148,7 +148,7 @@ export function advanceTurn(g: GameState) {
       case '休养': {
         d.injury = restInjury(d, d.injury);
         d.mood = clamp(d.mood + 4, 0, 100);
-        d.neili = Math.min(maxNeili(d), d.neili + Math.round(maxNeili(d) * 0.25));
+        d.neili = Math.min(maxNeili(g, d), d.neili + Math.round(maxNeili(g, d) * 0.25));
         if (d.task.kind === '休养' && d.injury === 0 && d.stamina >= 95 && d.rank !== '掌门') {
           d.task = { kind: '修炼' };
         }
@@ -179,7 +179,7 @@ export function advanceTurn(g: GameState) {
     const trainedSkill = skillId ? d.skills.find((s) => s.id === skillId) : undefined;
     if (trainedSkill) {
       changes.push([
-        `《${SKILL_MAP[trainedSkill.id].name}》进度`,
+        `《${skillDef(g, trainedSkill.id).name}》进度`,
         trainedSkill.level * 100 + trainedSkill.progress - skillPoints,
       ]);
     }
@@ -316,7 +316,7 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
   const p = clamp(
     REALMS[d.realm].base +
       (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002 +
-      (ng ? SKILL_MAP[ng.id].grade * 0.03 : 0) +
+      (ng ? skillDef(g, ng.id).grade * 0.03 : 0) +
       g.buildings['练武场'] * 0.01 +
       traitMod(d, 'breakthrough') +
       d.btBoost +
@@ -330,7 +330,7 @@ export function tryBreakthrough(g: GameState, d: Disciple) {
     d.realm++;
     d.bottleneck = 0;
     d.lifespan += REALMS[d.realm].life;
-    d.neili = maxNeili(d);
+    d.neili = maxNeili(g, d);
     d.fame += d.realm * d.realm * 10;
     g.fame += d.realm * d.realm * 8;
     g.stats.breakthroughs++;
@@ -444,7 +444,7 @@ export function applyItem(g: GameState, d: Disciple, itemId: string): string {
     parts.push(`修为+${u.cultivation}`);
   }
   if (u.neili) {
-    d.neili = maxNeili(d);
+    d.neili = maxNeili(g, d);
     parts.push('内力回满');
   }
   if (u.breakthrough) {

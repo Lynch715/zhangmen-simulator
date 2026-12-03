@@ -1,7 +1,8 @@
 import { ATTR_KEYS, ATTR_NAMES } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { ENEMIES } from '../data/names';
-import { SKILLS, SKILL_MAP } from '../data/skills';
+import { SKILLS } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { EVENTS, REGION_MAP, type EventDef } from '../data/world';
 import { addHistory, genDisciple, maxNeili, traitMod } from './disciple';
 import { applyAftermath, fight, toFighter } from './combat';
@@ -53,10 +54,10 @@ export function expeditionTurn(g: GameState, d: Disciple) {
       txt = `声望 +${gain}`;
     }
     if (k === 'skill') {
-      const s = d.skills.find((x) => x.level > 0 && x.level < SKILL_MAP[x.id].maxLevel);
+      const s = d.skills.find((x) => x.level > 0 && x.level < skillDef(g, x.id).maxLevel);
       if (s) {
         s.progress += gain;
-        txt = `${SKILL_MAP[s.id].name}进度 +${gain}`;
+        txt = `${skillDef(g, s.id).name}进度 +${gain}`;
       }
     }
     log(g, '历练', `${d.name}结束${region.name}历练，返回山门。${txt ? '特产收获：' + txt : ''}`);
@@ -83,13 +84,13 @@ function resolveEvent(g: GameState, d: Disciple, ev: EventDef, danger: number, r
     const foe = genDisciple(g, { quality: 32 + danger * 6, realm, skills: eDef.skills });
     g.nextId--; // 临时对象不占用 id
     foe.name = eDef.name;
-    const A = toFighter(d),
-      B = toFighter(foe, eDef.mult);
+    const A = toFighter(g, d),
+      B = toFighter(g, foe, eDef.mult);
     const friend = expeditionFriend(g, d);
     if (friend) A.damageBonus = 0.15;
     const r = fight(g, A, B, fill(ev.text, d, regionName, eDef.name));
     if (friend) r.log.splice(1, 0, `${friend.name}从旁掩护，${d.name}伤害 +15%。`);
-    applyAftermath(d, A, r.hpRatio[0], true);
+    applyAftermath(g, d, A, r.hpRatio[0], true);
     detail = r.log;
     if (r.winner === 0) {
       d.wins++;
@@ -175,11 +176,11 @@ export function applyOut(g: GameState, d: Disciple, o: EventDef['out'], danger: 
     res.push(`正邪${signed(g.align - before)}`);
   }
   if (o.learn) {
-    const s = d.skills.find((x) => x.level < SKILL_MAP[x.id].maxLevel);
+    const s = d.skills.find((x) => x.level < skillDef(g, x.id).maxLevel);
     if (s) {
       const v = randRange(g, o.learn);
       s.progress += v;
-      res.push(`${SKILL_MAP[s.id].name}进度+${v}`);
+      res.push(`${skillDef(g, s.id).name}进度+${v}`);
       levelUps(g, d);
     }
   }
@@ -227,13 +228,13 @@ export function dropSkill(g: GameState, grade: number): string | null {
     return `获得《${s.name}》但藏经阁已满，转卖得银${v}`;
   }
   g.library.push(s.id);
-  log(g, '研习', `藏经阁新增秘籍《${s.name}》（${gradeLabel(s.id)}）！`, undefined, true);
+  log(g, '研习', `藏经阁新增秘籍《${s.name}》（${gradeLabel(g, s.id)}）！`, undefined, true);
   return `获得秘籍《${s.name}》`;
 }
 
 export function levelUps(g: GameState, d: Disciple) {
   for (const s of d.skills) {
-    const def = SKILL_MAP[s.id];
+    const def = skillDef(g, s.id);
     while (s.progress >= 100 && s.level < def.maxLevel) {
       s.progress -= 100;
       s.level++;
@@ -248,7 +249,7 @@ export function levelUps(g: GameState, d: Disciple) {
       if (def.type === '内功') {
         const before = d.mainNeigong;
         if (!before) d.mainNeigong = s.id;
-        d.neili = Math.min(d.neili, maxNeili(d));
+        d.neili = Math.min(d.neili, maxNeili(g, d));
       }
     }
     if (s.level >= def.maxLevel) s.progress = 0;

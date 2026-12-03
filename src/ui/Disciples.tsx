@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ATTR_KEYS, ATTR_NAMES, RANKS, REALMS, TASKS } from '../data/core';
 import { ITEM_MAP } from '../data/items';
-import { GRADE_NAMES, SKILL_MAP } from '../data/skills';
+import { GRADE_NAMES } from '../data/skills';
+import { skillDef } from '../engine/skillCatalog';
 import { TRAIT_MAP } from '../data/traits';
 import { REGIONS, REGION_MAP } from '../data/world';
 import { aptitudeScore, canLearn, cultivateRate, learnRate, maxHp, maxNeili, powerScore } from '../engine/disciple';
@@ -30,7 +31,7 @@ export function TaskCell({ d }: { d: Disciple }) {
       x.task = { ...x.task, ...patch };
     });
   const kinds = Object.keys(TASKS) as TaskKind[];
-  const learnable = g.library.map((id) => SKILL_MAP[id]).filter((s) => !canLearn(d, s));
+  const learnable = g.library.map((id) => skillDef(g, id)).filter((s) => !canLearn(d, s));
   const known = d.skills.filter((s) => s.level > 0);
   return (
     <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
@@ -76,7 +77,7 @@ export function TaskCell({ d }: { d: Disciple }) {
         >
           {known.map((s) => (
             <option key={s.id} value={s.id}>
-              {SKILL_MAP[s.id].name} {s.level}层
+              {skillDef(g, s.id).name} {s.level}层
             </option>
           ))}
         </select>
@@ -107,7 +108,7 @@ export function Disciples() {
       rank: (d) => -RANKS[d.rank].order,
       realm: (d) => d.realm * 1e6 + d.cultivation,
       apt: (d) => aptitudeScore(d.attrs),
-      power: (d) => powerScore(d),
+      power: (d) => powerScore(g, d),
       age: (d) => d.age,
       ...Object.fromEntries(ATTR_KEYS.map((k) => [k, (d: Disciple) => d.attrs[k]])),
       stamina: (d) => d.stamina,
@@ -209,7 +210,7 @@ export function Disciples() {
                     {d.attrs[k]}
                   </td>
                 ))}
-                <td>{powerScore(d)}</td>
+                <td>{powerScore(g, d)}</td>
                 <td style={{ color: goodColor(d.stamina) }}>{Math.round(d.stamina)}</td>
                 <td style={{ color: warnColor(d.injury) }}>{Math.round(d.injury)}</td>
                 <td style={{ color: goodColor(d.mood) }}>{Math.round(d.mood)}</td>
@@ -275,11 +276,11 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
         </span>
         <span>气血 / 内力</span>
         <span>
-          {maxHp(d)} / {Math.round(d.neili)}·{maxNeili(d)}
+          {maxHp(d)} / {Math.round(d.neili)}·{maxNeili(g, d)}
         </span>
         <span>战力</span>
         <span>
-          {powerScore(d)}　战绩 {d.wins}胜{d.losses}负　名望 {d.fame}
+          {powerScore(g, d)}　战绩 {d.wins}胜{d.losses}负　名望 {d.fame}
         </span>
         <span>体力/伤势</span>
         <span>
@@ -318,7 +319,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
         </thead>
         <tbody>
           {d.skills.map((s) => {
-            const def = SKILL_MAP[s.id];
+            const def = skillDef(g, s.id);
             return (
               <tr key={s.id}>
                 <td title={def.desc}>

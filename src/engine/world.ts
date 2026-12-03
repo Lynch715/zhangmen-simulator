@@ -1,6 +1,7 @@
 import { BALANCE, MONTHS, REALMS, SECT_TITLES } from '../data/core';
 import { ITEMS } from '../data/items';
-import { GRADE_NAMES, SKILLS, SKILL_MAP } from '../data/skills';
+import { GRADE_NAMES, SKILLS } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { REGION_MAP, SECTS } from '../data/world';
 import { aptitudeScore, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
 import { offerAllianceInvitation } from './decisions';
@@ -108,7 +109,9 @@ export function genRival(g: GameState, def: (typeof SECTS)[number]): RivalSect {
   const n = 5 + Math.floor(def.power / 20);
   for (let i = 0; i < n; i++) {
     const realm = clamp(top - Math.floor(i / 2) - (i ? 1 : 0), 0, 6);
-    const sk = def.skills.filter((id) => (SKILL_MAP[id].req?.realm ?? 0) <= realm && SKILL_MAP[id].grade <= realm + 2);
+    const sk = def.skills.filter(
+      (id) => (skillDef(g, id).req?.realm ?? 0) <= realm && skillDef(g, id).grade <= realm + 2,
+    );
     const d = genDisciple(g, {
       quality: 45 + def.power / 6,
       realm,
@@ -130,10 +133,10 @@ export function genRival(g: GameState, def: (typeof SECTS)[number]): RivalSect {
   };
 }
 
-export function sectPower(members: Disciple[]) {
+export function sectPower(g: GameState, members: Disciple[]) {
   return members
     .filter((m) => m.alive)
-    .map(powerScore)
+    .map((d) => powerScore(g, d))
     .sort((a, b) => b - a)
     .slice(0, 5)
     .reduce((s, v) => s + v, 0);
@@ -144,7 +147,7 @@ export function monthlyWorld(g: GameState) {
     // 成员成长
     for (const m of r.members) {
       if (!m.alive) continue;
-      m.neili = maxNeili(m);
+      m.neili = maxNeili(g, m);
       m.injury = Math.max(0, m.injury - 30);
       m.cultivation +=
         (10 + m.realm * 4) * 3 * (0.5 + r.power / 150) * (0.6 + rand(g) * 0.6) * (1 + m.attrs.wuxing / 200);
@@ -156,7 +159,7 @@ export function monthlyWorld(g: GameState) {
       }
       if (chance(g, 0.08)) {
         const s = pick(g, m.skills);
-        if (s && s.level < SKILL_MAP[s.id].maxLevel) s.level++;
+        if (s && s.level < skillDef(g, s.id).maxLevel) s.level++;
       }
     }
     r.fame = Math.round(r.fame + r.power * 0.4 + randInt(g, -20, 20));
@@ -182,8 +185,8 @@ function worldEvent(g: GameState) {
       g.rivals.filter((x) => x !== r),
     );
     if (r.align !== o.align || chance(g, 0.3)) {
-      const pr = sectPower(r.members),
-        po = sectPower(o.members);
+      const pr = sectPower(g, r.members),
+        po = sectPower(g, o.members);
       const win = rand(g) < pr / (pr + po);
       const [w, l] = win ? [r, o] : [o, r];
       w.fame += 200;
@@ -236,7 +239,7 @@ export function yearlyWorld(g: GameState) {
     r.members = r.members.filter((m) => m.alive);
     // 补充新人
     while (r.members.length < 5 + Math.floor(r.power / 20)) {
-      const sk = r.skills.filter((id) => SKILL_MAP[id].grade <= 2 && !SKILL_MAP[id].req?.realm);
+      const sk = r.skills.filter((id) => skillDef(g, id).grade <= 2 && !skillDef(g, id).req?.realm);
       r.members.push(
         genDisciple(g, {
           quality: 45 + r.power / 6,
@@ -258,16 +261,16 @@ export function yearlyWorld(g: GameState) {
 // ===== 排行 =====
 export function heroRanking(g: GameState, n = 20) {
   const all: { d: Disciple; sect: string; power: number; player: boolean }[] = [];
-  for (const d of alive(g)) all.push({ d, sect: g.sectName, power: powerScore(d), player: true });
+  for (const d of alive(g)) all.push({ d, sect: g.sectName, power: powerScore(g, d), player: true });
   for (const r of g.rivals)
-    for (const d of r.members) if (d.alive) all.push({ d, sect: r.name, power: powerScore(d), player: false });
+    for (const d of r.members) if (d.alive) all.push({ d, sect: r.name, power: powerScore(g, d), player: false });
   return all.sort((a, b) => b.power - a.power).slice(0, n);
 }
 export function sectRanking(g: GameState) {
   const list = g.rivals.map((r) => ({
     name: r.name,
     align: r.align,
-    power: Math.round(sectPower(r.members) * (g.turn < (r.warPenaltyUntil ?? 0) ? 0.92 : 1)),
+    power: Math.round(sectPower(g, r.members) * (g.turn < (r.warPenaltyUntil ?? 0) ? 0.92 : 1)),
     fame: r.fame,
     members: r.members.length,
     player: false,
@@ -275,7 +278,7 @@ export function sectRanking(g: GameState) {
   list.push({
     name: g.sectName,
     align: playerAlign(g),
-    power: Math.round(sectPower(alive(g)) * (g.turn < g.warPenaltyUntil ? 0.92 : 1)),
+    power: Math.round(sectPower(g, alive(g)) * (g.turn < g.warPenaltyUntil ? 0.92 : 1)),
     fame: g.fame,
     members: alive(g).length,
     player: true,
@@ -283,8 +286,8 @@ export function sectRanking(g: GameState) {
   return list.sort((a, b) => b.power - a.power);
 }
 
-export function gradeLabel(id: string) {
-  const s = SKILL_MAP[id];
+export function gradeLabel(g: GameState, id: string) {
+  const s = skillDef(g, id);
   return `${GRADE_NAMES[s.grade]}·${s.type}`;
 }
 

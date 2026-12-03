@@ -1,6 +1,6 @@
 import { QUESTS, SECT_EVENTS } from '../data/quests';
 import type { DecisionOutcome } from '../data/quests';
-import { SKILL_MAP } from '../data/skills';
+import { skillDef } from './skillCatalog';
 import { ATTR_NAMES } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { REGION_MAP } from '../data/world';
@@ -111,7 +111,7 @@ export function expireDecisions(g: GameState) {
 function resolveOutcome(g: GameState, d: Disciple, out: DecisionOutcome) {
   const changes = applyOut(g, d, out, 1);
   if (out.manual) {
-    const name = SKILL_MAP[out.manual].name;
+    const name = skillDef(g, out.manual).name;
     if (g.library.includes(out.manual)) changes.push(`藏经阁已收录《${name}》`);
     else if (g.library.length >= libraryCap(g)) {
       // 固定剧情奖励跨过藏经阁上限，以免玩家选择后失去唯一奖励。
