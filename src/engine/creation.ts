@@ -1,5 +1,6 @@
 import { SKILL_MAP } from '../data/skills';
 import { addHistory, studyRequirements } from './disciple';
+import { adjustResource } from './ledger';
 import { clamp } from './rng';
 import type { AuthoredSkill, CreationStyle, Disciple, GameState, SkillDef } from './types';
 import { alive, libraryCap, log, playerAlign } from './world';
@@ -117,7 +118,7 @@ export function createSkill(g: GameState, request: CreationRequest) {
     turn: g.turn,
   };
   g.nextId = sequence + 1;
-  g.res.silver -= cost.silver;
+  adjustResource(g, 'creation', 'silver', -cost.silver);
   author.cultivation -= cost.cultivation;
   author.skills.push({ id, level: 1, progress: 0 });
   g.authoredSkills[id] = entry;

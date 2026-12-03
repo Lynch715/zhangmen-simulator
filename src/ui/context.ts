@@ -13,6 +13,7 @@ export interface Ctx {
   act: (fn: (g: GameState) => string | void) => void;
   openDisciple: (id: string) => void;
   ask: (confirmation: Confirmation) => void;
+  openManagement: (page: '经营账本' | '弟子' | '建筑' | '仓库坊市' | '年鉴') => void;
 }
 export const GameCtx = createContext<Ctx>(null!);
 export const useGame = () => useContext(GameCtx);

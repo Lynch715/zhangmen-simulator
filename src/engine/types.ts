@@ -1,5 +1,6 @@
 // ===== 核心类型定义 =====
 import type { GameMod } from './gameData';
+import type { LedgerMonth } from './ledger';
 
 export type AttrKey = 'gengu' | 'wuxing' | 'shenfa' | 'bili' | 'fuyuan' | 'xinxing';
 export type Attrs = Record<AttrKey, number>;
@@ -232,6 +233,7 @@ export interface GameState {
   align: number; // -100..100
   fame: number;
   res: Resources;
+  ledger: LedgerMonth[];
   items: Record<string, number>;
   buildings: Record<BuildingId, number>;
   library: string[];

@@ -7,6 +7,7 @@ import { addHistory, canLearn, cultivateRate, learnRate, mainNeigong, maxNeili, 
 import { die, expeditionTurn, levelUps } from './expedition';
 import { decisionActor, decisionStep, expireDecisions, offerSectEvent } from './decisions';
 import { finishRetreat, retreatTurn } from './leadership';
+import { adjustResource, openLedgerMonth, RESOURCE_NAMES } from './ledger';
 import { detachRelations, masterBreakthrough, monthlyRelations, rivalTraining } from './relations';
 import { chance, clamp, pick, randInt, weighted } from './rng';
 import { runTournament } from './tournament';
@@ -193,23 +194,25 @@ export function advanceTurn(g: GameState) {
 
   // —— 建筑产出
   const fixed = { grain: fieldOutput(g), silver: marketOutput(g), herbs: g.buildings['药圃'] * 3, iron: 0 };
-  const resources = { grain: '粮食', silver: '银两', herbs: '药材', iron: '精铁' } as const;
   for (const k of Object.keys(prod) as (keyof typeof prod)[]) {
     const output = Math.round(prod[k] + fixed[k]);
-    g.res[k] += output;
+    const building = Math.round(fixed[k]);
+    adjustResource(g, 'buildings', k, building);
+    adjustResource(g, 'labor', k, output - building);
     if (output)
       report.push(
-        `${resources[k]}产出 ${output > 0 ? '+' : ''}${output}（差事 ${output - fixed[k]}，建筑 ${fixed[k]}）`,
+        `${RESOURCE_NAMES[k]}产出 ${output > 0 ? '+' : ''}${output}（差事 ${output - building}，建筑 ${building}）`,
       );
   }
 
   // —— 口粮
   const eat = alive(g).length;
-  report.push(`口粮消耗 ${Math.max(0, Math.min(eat, g.res.grain))}／应耗 ${eat}`);
-  g.res.grain -= eat;
-  const starving = g.res.grain < 0;
+  const consumed = Math.max(0, Math.min(eat, g.res.grain));
+  report.push(`口粮消耗 ${consumed}／应耗 ${eat}`);
+  const starving = g.res.grain < eat;
+  adjustResource(g, 'rations', 'grain', -consumed);
   if (starving) {
-    g.res.grain = 0;
+    if (g.res.grain < 0) adjustResource(g, 'stockAdjustment', 'grain', -g.res.grain);
     logShortage(g, g.turn - 1, '粮仓见底', '粮仓见底！弟子们饿着肚子，人心浮动。');
   }
 
@@ -218,13 +221,14 @@ export function advanceTurn(g: GameState) {
   if (xun === 2) {
     const wage = rankWage(g);
     const upkeep = maintenance(g.buildings);
-    g.res.silver -= Math.min(g.res.silver, upkeep);
+    const upkeepPaid = Math.min(g.res.silver, upkeep);
+    adjustResource(g, upkeepPaid < 0 ? 'stockAdjustment' : 'maintenance', 'silver', -upkeepPaid);
     if (g.res.silver >= wage) {
-      g.res.silver -= wage;
+      adjustResource(g, 'wages', 'silver', -wage);
       log(g, '经营', `发放月钱 ${wage} 两，建筑维护 ${upkeep} 两。`);
     } else {
       unpaid = true;
-      g.res.silver = 0;
+      adjustResource(g, 'wageShortfall', 'silver', -g.res.silver);
       logShortage(g, g.turn - 3, '银两不足，无法发放月钱', `银两不足，无法发放月钱（需${wage}），弟子怨声载道。`);
     }
     alchemy(g);
@@ -297,6 +301,7 @@ export function advanceTurn(g: GameState) {
   if (g.turn % 36 === 35) yearEnd(g);
 
   g.turn++;
+  if (g.turn % 3 === 0) openLedgerMonth(g);
   finishRetreat(g);
   expireDecisions(g);
   if (g.turn % 36 === 0 && !g.gameOver) offerSectEvent(g, true);
@@ -382,7 +387,7 @@ function alchemy(g: GameState) {
     if (!pool.length) break;
     const it = g.alchemyRecipe ? pool[0] : weighted(g, pool, (x) => 6 - x.grade);
     const cost = it.craft!.herbs!;
-    g.res.herbs -= cost;
+    adjustResource(g, 'alchemy', 'herbs', -cost);
     spent += cost;
     g.items[it.id] = (g.items[it.id] ?? 0) + 1;
     made.push(it.name);
@@ -392,17 +397,20 @@ function alchemy(g: GameState) {
 function forge(g: GameState) {
   const lv = g.buildings['铁匠铺'];
   const made: string[] = [];
+  let spent = 0;
   for (let i = 0; i < lv; i++) {
     const pool = ITEMS.filter(
       (it) => it.kind === '兵器' && it.craft?.iron && it.grade <= Math.ceil(lv / 2) && g.res.iron >= it.craft.iron,
     );
     if (!pool.length) break;
     const it = pick(g, pool);
-    g.res.iron -= it.craft!.iron!;
+    const cost = it.craft!.iron!;
+    adjustResource(g, 'forge', 'iron', -cost);
+    spent += cost;
     g.items[it.id] = (g.items[it.id] ?? 0) + 1;
     made.push(it.name);
   }
-  if (made.length) log(g, '经营', `铁匠铺打造：${made.join('、')}`);
+  if (made.length) log(g, '经营', `铁匠铺打造：${made.join('、')}（耗精铁 ${spent}）`);
 }
 
 function yearEnd(g: GameState) {

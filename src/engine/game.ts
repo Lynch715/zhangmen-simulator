@@ -7,7 +7,8 @@ import { SECTS } from '../data/world';
 import { addHistory, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { formAlliance } from './diplomacy';
-import { validateAuthoredSkills } from './dataSchema';
+import { validateAuthoredSkills, validateLedger } from './dataSchema';
+import { adjustResource, openingLedgerMonth } from './ledger';
 import { creationCost } from './creation';
 import { detachRelations } from './relations';
 import { clamp, randInt } from './rng';
@@ -28,7 +29,7 @@ import {
   trimLogDetails,
 } from './world';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export const ORIGINS: Record<
   Alignment,
@@ -64,6 +65,7 @@ export function newGame(
   seed = Date.now() % 2147483647,
 ): GameState {
   const o = ORIGINS[origin];
+  const res = { silver: origin === '中' ? 800 : 500, grain: 300, herbs: 30, iron: 20 };
   const g: GameState = {
     version: SAVE_VERSION,
     seed,
@@ -75,7 +77,8 @@ export function newGame(
     sectName,
     align: o.align,
     fame: 50,
-    res: { silver: origin === '中' ? 800 : 500, grain: 300, herbs: 30, iron: 20 },
+    res,
+    ledger: [openingLedgerMonth(0, res)],
     items: { jinchuang: 3, peiyuan: 1 },
     buildings: Object.fromEntries(BUILDING_IDS.map((b) => [b, 0])) as Record<BuildingId, number>,
     library: [...o.library],
@@ -129,7 +132,7 @@ export function recruit(g: GameState, idx: number) {
   if (!c) return fail('无此人');
   if (alive(g).length >= capacity(g)) return fail(`弟子已满（上限${capacity(g)}，升级正殿）`);
   if (g.res.silver < c.cost) return fail('银两不足');
-  g.res.silver -= c.cost;
+  adjustResource(g, 'recruits', 'silver', -c.cost);
   c.disciple.joinedTurn = g.turn;
   c.disciple.task = { kind: '修炼' };
   g.disciples.push(c.disciple);
@@ -173,8 +176,8 @@ export function upgradeBuilding(g: GameState, id: BuildingId) {
   if (lv >= BALANCE.maxBuildingLevel) return fail('已满级');
   const c = buildingCost(id, lv);
   if (g.res.silver < c.silver || g.res.iron < c.iron) return fail('资源不足');
-  g.res.silver -= c.silver;
-  g.res.iron -= c.iron;
+  adjustResource(g, 'construction', 'silver', -c.silver);
+  adjustResource(g, 'construction', 'iron', -c.iron);
   g.buildings[id]++;
   log(g, '经营', `${id}${lv ? '升至' : '建成'}${g.buildings[id]}级。（银${c.silver}${c.iron ? ' 铁' + c.iron : ''}）`);
   if (id === '坊市' && lv === 0) {
@@ -201,7 +204,7 @@ export function buySkill(g: GameState, sid: string) {
   const price = marketPrice(g, GRADE_PRICE[s.grade]);
   if (g.res.silver < price) return fail('银两不足');
   if (g.library.length >= libraryCap(g)) return fail('藏经阁已满');
-  g.res.silver -= price;
+  adjustResource(g, 'manuals', 'silver', -price);
   g.library.push(sid);
   g.market.skills = g.market.skills.filter((x) => x !== sid);
   log(g, '经营', `于坊市购得秘籍《${s.name}》，花费${price}两。`);
@@ -215,7 +218,7 @@ export function buyItem(g: GameState, idx: number, auction = false) {
   if (!it) return fail('无货');
   const price = marketPrice(g, it.price);
   if (g.res.silver < price) return fail('银两不足');
-  g.res.silver -= price;
+  adjustResource(g, auction ? 'auction' : 'market', 'silver', -price);
   g.items[id] = (g.items[id] ?? 0) + 1;
   stock.splice(idx, 1);
   log(g, '经营', `于${auction ? '拍卖会' : '坊市'}购得${it.name}，花费${price}两。`);
@@ -226,8 +229,8 @@ export function buyGrain(g: GameState, amount: number) {
   if (!Number.isSafeInteger(amount) || amount <= 0) return fail('数量无效');
   const cost = grainPrice(g) * amount;
   if (g.res.silver < cost) return fail(`银两不足（需 ${cost} 两）`);
-  g.res.silver -= cost;
-  g.res.grain += amount;
+  adjustResource(g, 'market', 'silver', -cost);
+  adjustResource(g, 'market', 'grain', amount);
   const text = `从坊市购粮 ${amount}，花费 ${cost} 两。`;
   log(g, '经营', text);
   return text;
@@ -238,7 +241,7 @@ export function sellItem(g: GameState, id: string) {
   if (!(g.items[id] > 0)) return fail('无此物');
   const v = Math.round(it.price * 0.5);
   g.items[id]--;
-  g.res.silver += v;
+  adjustResource(g, 'market', 'silver', v);
   const text = `卖出${it.name}，得银${v}`;
   log(g, '经营', text);
   return text;
@@ -247,9 +250,9 @@ export const RES_PRICE = { herbs: 2, iron: 4, grain: 1 } as const;
 export function sellRes(g: GameState, k: keyof typeof RES_PRICE, n: number) {
   n = Math.min(n, g.res[k]);
   if (n <= 0) return fail('数量不足');
-  g.res[k] -= n;
+  adjustResource(g, 'market', k, -n);
   const v = n * RES_PRICE[k];
-  g.res.silver += v;
+  adjustResource(g, 'market', 'silver', v);
   const text = `卖出${{ herbs: '药材', iron: '精铁', grain: '粮食' }[k]}${n}，得银${v}`;
   log(g, '经营', text);
   return text;
@@ -260,7 +263,7 @@ export function forgetSkill(g: GameState, sid: string) {
   const price = Object.hasOwn(g.authoredSkills, sid) ? creationCost(skill.grade).silver : GRADE_PRICE[skill.grade];
   g.library = g.library.filter((x) => x !== sid);
   const v = Math.round(price * 0.4);
-  g.res.silver += v;
+  adjustResource(g, 'manuals', 'silver', v);
   const text = `《${skill.name}》已转卖，得银${v}（已学弟子不受影响）`;
   log(g, '经营', text);
   return text;
@@ -270,7 +273,7 @@ export function gift(g: GameState, rid: string) {
   const r = g.rivals.find((x) => x.id === rid)!;
   const cost = 200 + Math.round(r.power * 3);
   if (g.res.silver < cost) return fail(`银两不足（需${cost}）`);
-  g.res.silver -= cost;
+  adjustResource(g, 'diplomacy', 'silver', -cost);
   const alignment = playerAlign(g);
   const opposed = alignment !== '中' && r.align !== '中' && alignment !== r.align;
   const v = randInt(g, 6, 14) - (opposed ? 5 : 0);
@@ -340,7 +343,7 @@ export function exchangeSkill(g: GameState, rid: string, sid: string) {
   const price = Math.round(GRADE_PRICE[s.grade] * 0.6);
   if (g.res.silver < price) return fail(`需${price}两`);
   if (g.library.length >= libraryCap(g)) return fail('藏经阁已满');
-  g.res.silver -= price;
+  adjustResource(g, 'diplomacy', 'silver', -price);
   g.library.push(sid);
   r.relation -= 5;
   log(g, '江湖', `盟友${r.name}以${price}两的价格传授《${s.name}》抄本。`, undefined, true);
@@ -447,8 +450,13 @@ export function migrateSave(raw: unknown): GameState | null {
     g.authoredSkills = {};
     g.version = 8;
   }
+  if (g.version === 8) {
+    g.ledger = [openingLedgerMonth(g.turn, g.res)];
+    g.version = 9;
+  }
   try {
     validateAuthoredSkills(g.authoredSkills);
+    validateLedger(g.ledger, g.turn);
   } catch {
     return null;
   }

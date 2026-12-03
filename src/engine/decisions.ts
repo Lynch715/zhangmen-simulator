@@ -108,8 +108,8 @@ export function expireDecisions(g: GameState) {
   });
 }
 
-function resolveOutcome(g: GameState, d: Disciple, out: DecisionOutcome) {
-  const changes = applyOut(g, d, out, 1);
+function resolveOutcome(g: GameState, d: Disciple, out: DecisionOutcome, kind: '奇遇' | '山门') {
+  const changes = applyOut(g, d, out, 1, kind === '奇遇' ? 'quest' : 'sectEvent');
   if (out.manual) {
     const name = skillDef(g, out.manual).name;
     if (g.library.includes(out.manual)) changes.push(`藏经阁已收录《${name}》`);
@@ -153,7 +153,7 @@ export function chooseDecision(g: GameState, id: number, optionIndex: number) {
     return text;
   }
   const d = decisionActor(g, p)!;
-  const changes = resolveOutcome(g, d, option.out);
+  const changes = resolveOutcome(g, d, option.out, p.kind);
   if (option.out.deathRisk && chance(g, option.out.deathRisk)) {
     die(g, d, `在「${step.title}」中罹难`);
     changes.push(`${d.name}罹难`);

@@ -5,6 +5,7 @@ import { skillDef } from './skillCatalog';
 import { REGION_MAP, SECTS } from '../data/world';
 import { aptitudeScore, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
 import { offerAllianceInvitation } from './decisions';
+import { adjustResource } from './ledger';
 import { chance, clamp, pick, rand, randInt, weighted } from './rng';
 import { considerRaid } from './war';
 import type { Alignment, Candidate, Disciple, GameState, LogEntry, RivalSect } from './types';
@@ -203,7 +204,7 @@ function worldEvent(g: GameState) {
       log(g, '江湖', `${r.name}弟子在江湖上散布对本派不利的流言，声望 -${loss}。`, undefined, true);
     } else if (r.relation > 40) {
       const s = randInt(g, 80, 250);
-      g.res.silver += s;
+      adjustResource(g, 'diplomacy', 'silver', s);
       log(g, '江湖', `${r.name}遣人送来贺礼，银两 +${s}。`, undefined, true);
     }
   } else if (roll < 0.7) {

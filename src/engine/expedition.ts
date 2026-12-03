@@ -7,6 +7,7 @@ import { EVENTS, REGION_MAP, type EventDef } from '../data/world';
 import { addHistory, genDisciple, maxNeili, traitMod } from './disciple';
 import { applyAftermath, fight, toFighter } from './combat';
 import { offerQuest, unmetCondition } from './decisions';
+import { adjustResource, type LedgerSource } from './ledger';
 import { detachRelations, expeditionFriend } from './relations';
 import { chance, clamp, pick, rand, randInt, randRange, weighted } from './rng';
 import type { Disciple, GameState } from './types';
@@ -37,15 +38,15 @@ export function expeditionTurn(g: GameState, d: Disciple) {
     const gain = Math.round(randInt(g, 10, 30) * mul);
     let txt = '';
     if (k === 'silver') {
-      g.res.silver += gain * 3;
+      adjustResource(g, 'expedition', 'silver', gain * 3);
       txt = `银两 +${gain * 3}`;
     }
     if (k === 'herbs') {
-      g.res.herbs += gain;
+      adjustResource(g, 'expedition', 'herbs', gain);
       txt = `药材 +${gain}`;
     }
     if (k === 'iron') {
-      g.res.iron += gain;
+      adjustResource(g, 'expedition', 'iron', gain);
       txt = `精铁 +${gain}`;
     }
     if (k === 'fame') {
@@ -124,29 +125,35 @@ function resolveEvent(g: GameState, d: Disciple, ev: EventDef, danger: number, r
   if (ev.lucky || ev.combat) addHistory(g, d, text);
 }
 
-export function applyOut(g: GameState, d: Disciple, o: EventDef['out'], danger: number): string[] {
+export function applyOut(
+  g: GameState,
+  d: Disciple,
+  o: EventDef['out'],
+  danger: number,
+  source: LedgerSource = 'expedition',
+): string[] {
   const m = 0.6 + danger * 0.4;
   const res: string[] = [];
   const signed = (v: number) => (v >= 0 ? `+${v}` : String(v));
   const sc = (r: [number, number]) => Math.round(randRange(g, r) * m);
   if (o.silver) {
     const v = Math.max(-g.res.silver, sc(o.silver));
-    g.res.silver += v;
+    adjustResource(g, source, 'silver', v);
     res.push(`银两${signed(v)}`);
   }
   if (o.herbs) {
     const v = Math.max(-g.res.herbs, sc(o.herbs));
-    g.res.herbs += v;
+    adjustResource(g, source, 'herbs', v);
     res.push(`药材${signed(v)}`);
   }
   if (o.iron) {
     const v = Math.max(-g.res.iron, sc(o.iron));
-    g.res.iron += v;
+    adjustResource(g, source, 'iron', v);
     res.push(`精铁${signed(v)}`);
   }
   if (o.grain) {
     const v = Math.max(-g.res.grain, sc(o.grain));
-    g.res.grain += v;
+    adjustResource(g, source, 'grain', v);
     res.push(`粮食${signed(v)}`);
   }
   if (o.fame) {
@@ -196,7 +203,7 @@ export function applyOut(g: GameState, d: Disciple, o: EventDef['out'], danger: 
     res.push(`获得${ITEM_MAP[id].name}`);
   }
   if (o.skillDrop !== undefined) {
-    const s = dropSkill(g, clamp(danger + o.skillDrop + (rand(g) < d.attrs.fuyuan / 250 ? 1 : 0), 1, 5));
+    const s = dropSkill(g, clamp(danger + o.skillDrop + (rand(g) < d.attrs.fuyuan / 250 ? 1 : 0), 1, 5), source);
     if (s) res.push(s);
   }
   if (o.recruit) {
@@ -214,17 +221,17 @@ export function applyOut(g: GameState, d: Disciple, o: EventDef['out'], danger: 
   return res;
 }
 
-export function dropSkill(g: GameState, grade: number): string | null {
+export function dropSkill(g: GameState, grade: number, source: LedgerSource): string | null {
   let pool = SKILLS.filter((s) => s.grade === grade && !g.library.includes(s.id));
   if (!pool.length) pool = SKILLS.filter((s) => s.grade <= grade && !g.library.includes(s.id));
   if (!pool.length) {
-    g.res.silver += grade * 90;
+    adjustResource(g, source, 'silver', grade * 90);
     return `秘籍已全，折银${grade * 90}`;
   }
   const s = pick(g, pool);
   if (g.library.length >= libraryCap(g)) {
     const v = grade * grade * 30;
-    g.res.silver += v;
+    adjustResource(g, source, 'silver', v);
     return `获得《${s.name}》但藏经阁已满，转卖得银${v}`;
   }
   g.library.push(s.id);

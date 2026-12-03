@@ -23,6 +23,7 @@ import {
   Wars,
 } from './ui/Panels';
 import { MonthlyChange } from './ui/Finance';
+import { Ledger } from './ui/Ledger';
 import { Yearbook } from './ui/Yearbook';
 
 const TABS = {
@@ -38,6 +39,7 @@ const TABS = {
   战事: Wars,
   奇遇: Decisions,
   年鉴: Yearbook,
+  经营账本: Ledger,
   英灵殿: Graveyard,
 };
 type Tab = keyof typeof TABS;
@@ -71,6 +73,13 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [confirmation, ask] = useState<Confirmation | null>(null);
   const timer = useRef<number>(0);
+  const main = useRef<HTMLElement>(null);
+  const activeTab = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    main.current?.scrollTo(0, 0);
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
 
   const say = (s: string) => {
     setToast(s);
@@ -156,7 +165,7 @@ export default function App() {
   const Panel = TABS[tab];
   const forecast = forecastMonth(g);
   return (
-    <GameCtx.Provider value={{ g, act, openDisciple: setDrawer, ask }}>
+    <GameCtx.Provider value={{ g, act, openDisciple: setDrawer, ask, openManagement: setTab }}>
       <div className="app">
         <header className="top">
           <div className="sect-heading">
@@ -230,6 +239,7 @@ export default function App() {
             {TAB_ORDER.map((t, i) => (
               <button
                 key={t}
+                ref={t === tab ? activeTab : undefined}
                 title={i < 9 ? `快捷键 ${i + 1}` : undefined}
                 className={t === tab ? 'quiet on' : 'quiet'}
                 aria-current={t === tab ? 'page' : undefined}
@@ -240,7 +250,7 @@ export default function App() {
               </button>
             ))}
           </nav>
-          <main className="main">
+          <main className="main" ref={main}>
             {g.gameOver && <div className="notice warning game-over">{g.gameOver}</div>}
             {tip && (
               <aside className="card tutorial" aria-label="开派指引">

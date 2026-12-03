@@ -3,6 +3,7 @@ import { skillDef } from './skillCatalog';
 import { fight, applyAftermath, toFighter } from './combat';
 import { powerScore, turnLabel } from './disciple';
 import { die } from './expedition';
+import { adjustResource } from './ledger';
 import { chance, clamp, pick } from './rng';
 import type { Disciple, GameState, RivalSect, WarResult } from './types';
 import { libraryCap, log } from './world';
@@ -107,7 +108,7 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
   const rivalSilver = Math.round(rival.power * 18);
   if (won) {
     const fame = Math.round(150 + rival.power * 2);
-    g.res.silver += rivalSilver;
+    adjustResource(g, 'war', 'silver', rivalSilver);
     g.fame += fame;
     rival.fame = Math.max(0, rival.fame - fame);
     rival.power = Math.max(10, rival.power - 3);
@@ -123,7 +124,7 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
   } else {
     const silver = Math.min(Math.round(g.res.silver * 0.15), rivalSilver);
     const fame = Math.min(g.fame, Math.round(200 + rival.power * 3));
-    g.res.silver -= silver;
+    adjustResource(g, 'war', 'silver', -silver);
     g.fame -= fame;
     rival.fame += fame;
     g.warPenaltyUntil = Math.max(g.warPenaltyUntil, g.turn + 36);

@@ -2,6 +2,7 @@ import { REALMS } from '../data/core';
 import { addHistory, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { dropSkill } from './expedition';
+import { adjustResource } from './ledger';
 import { pick, randInt } from './rng';
 import type { Disciple, GameState, TournamentResult } from './types';
 import { alive, log } from './world';
@@ -111,14 +112,14 @@ export function runTournament(g: GameState) {
     const p = placement.get(e.d)!;
     best = Math.max(best, p);
     g.fame += FAME[p];
-    g.res.silver += SILVER[p];
+    adjustResource(g, 'tournament', 'silver', SILVER[p]);
     e.d.fame += FAME[p];
     e.d.mood = Math.min(100, e.d.mood + (p >= 2 ? 20 : -5));
     addHistory(g, e.d, `武林大会${PLACE[p]}`);
     lines.push(`${e.d.name}：${PLACE[p]}（声望+${FAME[p]} 银两+${SILVER[p]}）`);
   }
   if (best === 4) {
-    const s = dropSkill(g, 4);
+    const s = dropSkill(g, 4, 'tournament');
     lines.push(`盟主赏赐：${s}`);
   }
   // AI 门派声望

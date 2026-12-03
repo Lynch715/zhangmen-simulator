@@ -78,12 +78,12 @@ it('过季忽略存档里的过期事项并正常推进', () => {
   expect(g.decisions.some((p) => p.id === 700)).toBe(false);
 });
 
-it('v5 迁移至 v8 默认暂停，显式关停后存档和读取保留设置', () => {
+it('v5 迁移至 v9 默认暂停，显式关停后存档和读取保留设置', () => {
   const { pauseOnSeasonDecision, ...old } = start();
   expect(pauseOnSeasonDecision).toBe(true);
   old.version = 5;
   const g = migrateSave(old)!;
-  expect(g.version).toBe(8);
+  expect(g.version).toBe(9);
   expect(g.pauseOnSeasonDecision).toBe(true);
   let saved: string | null = null;
   vi.stubGlobal('localStorage', {

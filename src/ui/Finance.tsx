@@ -1,16 +1,10 @@
 import { forecastMonth, type forecastUpgrade } from '../engine/economy';
+import { ledgerReport } from '../engine/ledger';
 import { useGame } from './context';
+import { netColor, signed } from './format';
 
 function monthsLabel(months: number) {
   return Number.isFinite(months) ? `${Math.floor(months * 10) / 10} 月` : '可持续';
-}
-
-function signed(value: number) {
-  return value > 0 ? `+${value}` : String(value);
-}
-
-function netColor(value: number) {
-  return value < 0 ? 'red' : value > 0 ? 'green' : 'dim';
 }
 
 export function MonthlyChange({ net }: { net: number }) {
@@ -44,11 +38,20 @@ function ReserveWarning({
 }
 
 export function Finance() {
-  const { g } = useGame();
+  const { g, openManagement } = useGame();
   const { income, expense, net, monthsLeft, additionalWorkers, nextPayroll, grain } = forecastMonth(g);
+  const month = g.ledger.at(-1)!;
+  const silverActual = ledgerReport(month, 'silver').net;
+  const grainActual = ledgerReport(month, 'grain').net;
   return (
     <section className="card finance" aria-labelledby="finance-heading">
-      <h3 id="finance-heading">本月收支</h3>
+      <div className="row">
+        <h3 id="finance-heading">本月收支</h3>
+        <span className="sp" />
+        <button className="small" onClick={() => openManagement('经营账本')}>
+          查看经营账本
+        </button>
+      </div>
       <p className="dim">按未来三旬的差事、建筑与固定收支估算。</p>
       <div className="grid g2">
         <div>
@@ -64,6 +67,8 @@ export function Finance() {
             <dd>{expense.maintenance} 两</dd>
             <dt>每月净额</dt>
             <dd className={netColor(net)}>{signed(net)} 两</dd>
+            <dt>本月已入账净额</dt>
+            <dd className={netColor(silverActual)}>{signed(silverActual)} 两</dd>
             <dt>按月净额可支撑</dt>
             <dd>{monthsLabel(monthsLeft)}</dd>
             <dt>下次发薪与维护</dt>
@@ -89,6 +94,8 @@ export function Finance() {
             <dd>{grain.consumption}</dd>
             <dt>每月净额</dt>
             <dd className={netColor(grain.net)}>{signed(grain.net)}</dd>
+            <dt>本月已入账净额</dt>
+            <dd className={netColor(grainActual)}>{signed(grainActual)}</dd>
             <dt>库存可支撑</dt>
             <dd>{monthsLabel(grain.monthsLeft)}</dd>
           </dl>

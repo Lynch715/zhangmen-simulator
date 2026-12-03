@@ -847,6 +847,13 @@ summary {
   margin-bottom: 6px;
 }
 
+.ledger-trend .net-bar {
+  display: grid;
+  grid-template-columns: minmax(3.5em, auto) minmax(28px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
 .creation-form {
   margin-bottom: 12px;
 }

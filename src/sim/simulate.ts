@@ -11,6 +11,7 @@ import { skillDef } from '../engine/skillCatalog';
 import { REGIONS } from '../data/world';
 import { chooseDecision, decisionBlock, decisionStep } from '../engine/decisions';
 import { createSkill, creationBlock, creationCandidates, creationCost } from '../engine/creation';
+import { ledgerReport, RESOURCE_KEYS } from '../engine/ledger';
 import { preside, startRetreat } from '../engine/leadership';
 import { assignMaster } from '../engine/relations';
 import { canDeclareWar, declareWar, demandManual, warTeam } from '../engine/war';
@@ -233,8 +234,13 @@ function ai(g: GameState) {
 const t0 = Date.now();
 for (let y = 0; y < years; y++) {
   for (let t = 0; t < 36; t++) {
+    const month = g.ledger.at(-1)!;
     ai(g);
     advanceTurn(g);
+    const closing = g.ledger.at(-1) === month ? g.res : g.ledger.at(-1)!.opening;
+    for (const key of RESOURCE_KEYS)
+      if (ledgerReport(month, key).closing !== closing[key])
+        throw new Error(`第 ${g.turn} 旬的资源账本未对平（${key}）`);
     if (g.gameOver) break;
   }
   const ds = alive(g);

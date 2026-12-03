@@ -1,4 +1,5 @@
 import type { GameData } from './gameData';
+import { LEDGER_MONTH_LIMIT, LEDGER_SOURCES, RESOURCE_KEYS } from './ledger';
 import type { EventCondition } from './types';
 
 type Check = (value: unknown, path: string) => void;
@@ -174,6 +175,29 @@ export function validateAuthoredSkills(input: unknown) {
     const definition = record(record(entry, path).definition, path + '.definition');
     if (definition.id !== key) invalid(path + '.definition.id', '武学 ID 与索引不一致');
   }
+}
+
+const ledgerAmount = number(0, Number.MAX_SAFE_INTEGER);
+const ledgerMonth = object({
+  turn: int(0, Number.MAX_SAFE_INTEGER),
+  opening: forKeys(RESOURCE_KEYS, number(-Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)),
+  flows: forKeys(Object.keys(LEDGER_SOURCES), optional(forKeys(RESOURCE_KEYS, optional(list(ledgerAmount, 2, 2))))),
+});
+
+export function validateLedger(input: unknown, turn: number) {
+  let previous = -1;
+  list(
+    (entry, path) => {
+      ledgerMonth(entry, path);
+      const start = record(entry, path).turn as number;
+      const month = Math.floor(start / 3);
+      if (month <= previous || start > turn) invalid(path + '.turn', '账期日期无效');
+      previous = month;
+    },
+    1,
+    LEDGER_MONTH_LIMIT,
+  )(input, '存档.ledger');
+  if (previous !== Math.floor(turn / 3)) invalid('存档.ledger', '缺少当前账期');
 }
 
 const schema = object({
