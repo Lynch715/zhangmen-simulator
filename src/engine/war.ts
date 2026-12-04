@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/core';
+import { avengeMaster, creditAspiration } from './aspirations';
 import { skillDef } from './skillCatalog';
 import { fight, applyAftermath, toFighter } from './combat';
 import { powerScore, turnLabel } from './disciple';
@@ -53,6 +54,8 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
   const guard = defending ? 1 + (g.buildings['护山大阵'] * BALANCE.defensePerLevel) / 100 : 1;
   const playerFighters = a.map((d) => toFighter(g, d, guard));
   const rivalFighters = b.map((d) => toFighter(g, d));
+  const avengers = a.filter((d) => d.aspiration?.rivalId === rival.id);
+  const fought = new Set<string>();
   const detail = [
     `${defending ? rival.name + '来攻山' : g.sectName + '宣战'} · ${turnLabel(g.turn)}`,
     `${g.sectName}出战：${a.map((d) => d.name).join('、')}`,
@@ -66,6 +69,7 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
       enemy = b[j],
       A = playerFighters[i],
       B = rivalFighters[j];
+    fought.add(d.id);
     const aStart = A.hp / A.maxHp,
       bStart = B.hp / B.maxHp;
     const result = fight(g, A, B, `${d.name} 对阵 ${enemy.name}`);
@@ -86,6 +90,7 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
       d.losses++;
       g.stats.battlesLost++;
       if (A.hp <= 0 && chance(g, 0.13)) {
+        avengeMaster(g, d, rival);
         die(g, d, `与${rival.name}门派战中阵亡`);
         detail.push(`${g.sectName}${d.name}战死。`);
       }
@@ -142,6 +147,7 @@ function runWar(g: GameState, rival: RivalSect, defending: boolean) {
   g.wars.push(report);
   const text = `${defending ? rival.name + '攻山' : '出战' + rival.name}：本派${won ? '获胜' : '落败'}。`;
   log(g, '战事', text, [...detail], true);
+  if (won) for (const d of avengers) if (d.alive && fought.has(d.id)) creditAspiration(g, d, 1);
   return text;
 }
 

@@ -130,6 +130,7 @@ const decision = {
       label: str,
       text: str,
       next: optional(int(0, 4)),
+      fulfillsAspiration: optional(bool),
       out: object({
         ...effectFields,
         manual: optional(id),
@@ -231,7 +232,66 @@ export function validateTrainingHistory(input: unknown, turn: number) {
   )(input, '存档.trainingHistory');
 }
 
+export function validateAspiration(input: unknown, turn: number) {
+  if (input === undefined) return;
+  const path = '存档.志向';
+  object({
+    id,
+    start: int(0, turn),
+    deadline: optional(int(1, Number.MAX_SAFE_INTEGER)),
+    status: oneOf(['active', 'fulfilled', 'expired']),
+    progress: number(0, 1),
+    baseline: number(0, 1),
+    winsAtStart: optional(int(0, Number.MAX_SAFE_INTEGER)),
+    halfway: optional(oneOf(['advanced', 'stalled'])),
+    rivalId: optional(id),
+  })(input, path);
+  const { start, deadline, status, progress } = input as {
+    start: number;
+    deadline?: number;
+    status: string;
+    progress: number;
+  };
+  if (deadline !== undefined && deadline <= start) invalid(path + '.deadline', '须晚于立志日期');
+  if (status === 'fulfilled' && progress !== 1) invalid(path + '.progress', '已达成的志向进度须为 1');
+  if (status === 'expired' && (deadline === undefined || deadline > turn)) invalid(path + '.deadline', '须已经到期');
+}
+
+const aspirationGoals: Record<string, Fields> = {
+  realm: { level: int(1, 6) },
+  skill: { type: skillType },
+  tournament: {
+    place: (value, path) => {
+      if (value !== 8 && value !== 4) invalid(path, '须为 8 或 4');
+    },
+  },
+  rank: { rank: oneOf(['内门', '亲传', '长老']) },
+  wins: { count: int(1, 1000) },
+  revenge: {},
+  quest: { questId: id },
+};
+
 const schema = object({
+  aspirations: object({
+    ASPIRATIONS: list(
+      object({
+        id,
+        title: str,
+        goal: (value, path) => {
+          const { kind } = record(value, path);
+          if (typeof kind !== 'string' || !Object.hasOwn(aspirationGoals, kind))
+            invalid(path + '.kind', '未知志向目标');
+          object({ kind: str, ...aspirationGoals[kind] })(value, path);
+        },
+        years: optional(int(1, 100)),
+        weight: number(0.001, 100000),
+        attribute: oneOf(keys),
+        traits: list(str),
+        rewardTrait: str,
+      }),
+      1,
+    ),
+  }),
   core: object({
     ATTR_NAMES: forKeys(keys, str),
     ATTR_KEYS: list(oneOf(keys), 6, 6),
@@ -440,7 +500,13 @@ const schema = object({
   }),
   quests: object({
     QUESTS: list(
-      object({ id, weight: number(0.001, 100000), expires: int(1, 36), steps: list(object(decision), 3, 5) }),
+      object({
+        id,
+        weight: number(0.001, 100000),
+        expires: int(1, 36),
+        personal: optional(bool),
+        steps: list(object(decision), 3, 5),
+      }),
       1,
     ),
     SECT_EVENTS: list(
@@ -496,6 +562,14 @@ export function validateGameData(input: unknown): asserts input is GameData {
   const knownRegion = unique(world.REGIONS, (x) => x.id, 'world.REGIONS');
   const knownEvent = unique(world.EVENTS, (x) => x.id, 'world.EVENTS');
   const knownTrait = unique(data.traits.TRAITS, (x) => x.name, 'traits.TRAITS');
+  const aspirations = data.aspirations.ASPIRATIONS;
+  unique(aspirations, (x) => x.id, 'aspirations.ASPIRATIONS');
+  const personalQuests = new Set(data.quests.QUESTS.filter((q) => q.personal).map((q) => q.id));
+  for (const a of aspirations) {
+    const path = `aspirations.${a.id}`;
+    for (const trait of [...a.traits, a.rewardTrait]) reference(knownTrait, trait, path + '.traits');
+    if (a.goal.kind === 'quest') reference(personalQuests, a.goal.questId, path + '.goal.questId');
+  }
   unique(world.SECTS, (x) => x.id, 'world.SECTS');
   unique(data.names.ENEMIES, (x) => x.name, 'names.ENEMIES');
   unique([...data.quests.QUESTS, ...data.quests.SECT_EVENTS], (x) => x.id, 'quests');
@@ -543,7 +617,11 @@ export function validateGameData(input: unknown): asserts input is GameData {
       reference(knownItem, id, `world.EVENTS.${e.id}.item`);
   }
 
-  for (const q of data.quests.QUESTS) validateSteps(q.id, q.steps, false);
+  for (const q of data.quests.QUESTS) {
+    if (q.personal && !q.steps.some((step) => step.options.some((o) => o.fulfillsAspiration)))
+      invalid(`quests.${q.id}`, '个人奇遇须有一个达成志向的结局');
+    validateSteps(q.id, q.steps, false, false, q.personal);
+  }
   const invitations = data.quests.SECT_EVENTS.filter((e) => e.trigger === 'alliance');
   if (invitations.length > 1) invalid('quests.SECT_EVENTS', '只能定义一条结盟邀请');
   for (const e of data.quests.SECT_EVENTS) {
@@ -569,6 +647,7 @@ export function validateGameData(input: unknown): asserts input is GameData {
     steps: GameData['quests']['QUESTS'][number]['steps'],
     sectEvent: boolean,
     isInvitation = false,
+    personal = false,
   ) {
     steps.forEach((step, i) => {
       const path = `quests.${id}.steps[${i}]`;
@@ -578,6 +657,8 @@ export function validateGameData(input: unknown): asserts input is GameData {
         if (o.next !== undefined && (sectEvent || o.next <= i || o.next >= steps.length))
           invalid(optionPath + '.next', '须指向后续现有步骤');
         if (o.out.alliance !== undefined && !isInvitation) invalid(optionPath + '.out.alliance', '仅用于结盟邀请');
+        if (o.fulfillsAspiration && (!personal || o.next !== undefined))
+          invalid(optionPath + '.fulfillsAspiration', '仅可用于个人奇遇的结束选项');
         if (o.out.manual) reference(knownSkill, o.out.manual, optionPath + '.out.manual');
         for (const item of o.out.item ?? []) reference(knownItem, item, optionPath + '.out.item');
       });

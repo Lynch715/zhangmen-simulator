@@ -1,6 +1,91 @@
 {
   "QUESTS": [
     {
+      "id": "lost-family",
+      "weight": 1,
+      "expires": 9,
+      "personal": true,
+      "steps": [
+        {
+          "title": "渡口旧结",
+          "text": "中原渡口，一名老艄公认出你随身木牌上的绳结，说多年前曾载过一户同样打结的人家。",
+          "req": {
+            "region": "zhongyuan"
+          },
+          "options": [
+            {
+              "label": "付船资沿河打听",
+              "text": "艄公陪你走了几个渡口，打听到当年的落脚村。",
+              "out": {
+                "silver": [
+                  -30,
+                  -20
+                ]
+              },
+              "next": 1
+            },
+            {
+              "label": "先回山筹备",
+              "text": "你与艄公约定，有机会再回来寻访。",
+              "out": {}
+            }
+          ]
+        },
+        {
+          "title": "空村有信",
+          "text": "旧村荒废，邻村义仓收着当年流民的名册。守仓人正为欠粮发愁。",
+          "options": [
+            {
+              "label": "送粮换取借阅",
+              "text": "守仓人收下一袋米，领你对照名册。",
+              "out": {
+                "grain": [
+                  -25,
+                  -15
+                ]
+              },
+              "next": 2
+            },
+            {
+              "label": "徒步访遍邻村",
+              "text": "你双脚磨伤，终于问清那户人家迁去了哪里。",
+              "out": {
+                "injury": [
+                  8,
+                  16
+                ]
+              },
+              "next": 2
+            }
+          ]
+        },
+        {
+          "title": "灯下团圆",
+          "text": "炊烟中的小院里，你看见另一枚相同的木牌。屋里人问起你幼时的乳名。",
+          "options": [
+            {
+              "label": "相认，留衣粮安顿",
+              "text": "旧事一一对上，失散的亲人终于重逢。",
+              "out": {
+                "silver": [
+                  -65,
+                  -40
+                ],
+                "align": 2
+              },
+              "fulfillsAspiration": true
+            },
+            {
+              "label": "相认，约定来日相见",
+              "text": "你认回了家人，临别互留住处。",
+              "out": {},
+              "fulfillsAspiration": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "sword-tomb",
       "weight": 4,
       "expires": 8,

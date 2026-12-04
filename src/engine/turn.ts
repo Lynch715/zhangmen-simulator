@@ -8,7 +8,8 @@ import { die, expeditionTurn, levelUps } from './expedition';
 import { decisionActor, decisionStep, expireDecisions, offerSectEvent } from './decisions';
 import { finishRetreat, retreatTurn } from './leadership';
 import { adjustResource, openLedgerMonth, RESOURCE_NAMES } from './ledger';
-import { detachRelations, masterBreakthrough, monthlyRelations, rivalTraining } from './relations';
+import { leaveSect, masterBreakthrough, monthlyRelations, rivalTraining } from './relations';
+import { settleAspiration } from './aspirations';
 import { chance, clamp, pick, randInt, weighted } from './rng';
 import { runTournament } from './tournament';
 import { trainingContext, trainingPlan } from './training';
@@ -255,13 +256,7 @@ export function advanceTurn(g: GameState) {
       ['忠诚', d.loyalty - loyalty],
     ]);
     if (d.loyalty < 15 && !d.expedition && chance(g, 0.12)) {
-      log(g, '人事', `${d.name}对门派心灰意冷，留书出走！`, undefined, true);
-      d.alive = false;
-      addHistory(g, d, '叛出师门');
-      detachRelations(g, d);
-      g.disciples = g.disciples.filter((x) => x !== d);
-      g.tournamentEntrants = g.tournamentEntrants.filter((x) => x !== d.id);
-      g.stats.deserted++;
+      leaveSect(g, d, `${d.name}对门派心灰意冷，留书出走！`);
     }
   }
   log(g, '旬报', '本旬差事与收支已结算。', report);
@@ -273,6 +268,8 @@ export function advanceTurn(g: GameState) {
     offerSectEvent(g, false);
   }
   if (g.turn % 36 === BALANCE.tournamentTurn) runTournament(g);
+
+  for (const d of alive(g)) settleAspiration(g, d, g.turn + 1);
 
   // —— 年终
   if (g.turn % 36 === 35) yearEnd(g);

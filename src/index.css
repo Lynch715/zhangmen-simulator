@@ -1048,7 +1048,7 @@ summary {
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: start;
   grid-template-rows: 1fr auto;
-  gap: 6px;
+  gap: 4px 6px;
   min-width: 0;
   padding: 8px;
   background: var(--paper-raised);
@@ -1127,6 +1127,60 @@ summary {
 .dossier-task {
   grid-column: 1 / -1;
   font-size: var(--text-meta);
+}
+
+.aspiration-record {
+  display: grid;
+  gap: 3px;
+  margin-block: 6px;
+  padding-block: 5px;
+  border-top: 1px solid var(--line);
+}
+
+.disciple-dossier > .aspiration-record {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-block: 3px 0;
+}
+
+.drawer > .aspiration-record {
+  margin-block-start: 0;
+  border-top: 0;
+}
+
+.aspiration-line,
+.aspiration-meter {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.aspiration-line > :last-child {
+  flex-shrink: 0;
+}
+
+.aspiration-meter {
+  align-items: center;
+}
+
+.aspiration-meter > :first-child {
+  flex: 1;
+}
+
+.aspiration-watch ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aspiration-watch li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  border-top: 1px solid var(--line);
 }
 
 .dossier-task .task-selects {

@@ -5,6 +5,7 @@ import { ATTR_NAMES } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { REGION_MAP } from '../data/world';
 import { addHistory } from './disciple';
+import { aspirationDef, creditAspiration } from './aspirations';
 import { allianceBlock, formAlliance } from './diplomacy';
 import { applyOut, die } from './expedition';
 import { chance, clamp, weighted } from './rng';
@@ -46,16 +47,26 @@ export function decisionBlock(g: GameState, p: PendingDecision) {
 }
 
 export function offerQuest(g: GameState, d: Disciple, region: string) {
-  if (g.decisions.some((p) => p.discipleId === d.id) || g.turn < (g.questCooldownUntil ?? 0)) return false;
-  const pool = QUESTS.filter(
-    (q) =>
-      q.steps.length &&
-      !g.completedQuests.includes(q.id) &&
-      !g.decisions.some((p) => p.eventId === q.id) &&
-      !unmetCondition(g, d, q.steps[0].req, region),
-  );
-  if (!pool.length || !chance(g, 0.022)) return false;
-  const q = weighted(g, pool, (x) => x.weight);
+  if (g.decisions.some((p) => p.discipleId === d.id)) return false;
+  const goal = aspirationDef(d)?.goal;
+  let q =
+    goal?.kind === 'quest' && d.aspiration?.status === 'active'
+      ? QUESTS.find((q) => q.personal && q.id === goal.questId && !unmetCondition(g, d, q.steps[0].req, region))
+      : undefined;
+  if (!q) {
+    if (g.turn < (g.questCooldownUntil ?? 0)) return false;
+    const pool = QUESTS.filter(
+      (q) =>
+        !q.personal &&
+        q.steps.length &&
+        !g.completedQuests.includes(q.id) &&
+        !g.decisions.some((p) => p.eventId === q.id) &&
+        !unmetCondition(g, d, q.steps[0].req, region),
+    );
+    if (!pool.length || !chance(g, 0.022)) return false;
+    q = weighted(g, pool, (x) => x.weight);
+    g.questCooldownUntil = g.turn + 6;
+  }
   g.decisions.push({
     id: g.nextId++,
     kind: '奇遇',
@@ -65,7 +76,6 @@ export function offerQuest(g: GameState, d: Disciple, region: string) {
     region,
     expires: g.turn + q.expires,
   });
-  g.questCooldownUntil = g.turn + 6;
   log(g, '奇遇', `${d.name}在${REGION_MAP[region].name}遇到「${q.steps[0].title}」，请在奇遇页决定。`, undefined, true);
   return true;
 }
@@ -153,6 +163,7 @@ export function chooseDecision(g: GameState, id: number, optionIndex: number) {
     return text;
   }
   const d = decisionActor(g, p)!;
+  const quest = p.kind === '奇遇' ? QUESTS.find((q) => q.id === p.eventId) : undefined;
   const changes = resolveOutcome(g, d, option.out, p.kind);
   if (option.out.deathRisk && chance(g, option.out.deathRisk)) {
     die(g, d, `在「${step.title}」中罹难`);
@@ -160,14 +171,19 @@ export function chooseDecision(g: GameState, id: number, optionIndex: number) {
   }
   if (p.kind === '奇遇' && option.next !== undefined && d.alive) {
     p.step = option.next;
-    p.expires = g.turn + QUESTS.find((q) => q.id === p.eventId)!.expires;
+    p.expires = g.turn + quest!.expires;
     changes.push(`后续：${decisionStep(p)!.title}`);
   } else {
     g.decisions = g.decisions.filter((event) => event !== p);
-    if (p.kind === '奇遇') g.completedQuests.push(p.eventId);
+    if (quest && !quest.personal) g.completedQuests.push(p.eventId);
   }
   const text = `${d.name} · ${step.title} · ${option.label}`;
   log(g, '奇遇', text, [option.text, ...changes], true);
   addHistory(g, d, `${step.title}：${option.label}`);
+  const goal = aspirationDef(d)?.goal;
+  if (d.alive && quest?.personal && goal?.kind === 'quest' && goal.questId === quest.id) {
+    if (option.fulfillsAspiration) creditAspiration(g, d, 1);
+    else if (option.next !== undefined) creditAspiration(g, d, option.next / quest.steps.length);
+  }
   return `${option.text}${changes.length ? '（' + changes.join('，') + '）' : ''}`;
 }

@@ -64,6 +64,20 @@ export interface Assignment {
   regionId?: string; // 历练用
 }
 
+export interface Aspiration {
+  id: string;
+  start: number;
+  deadline?: number;
+  status: 'active' | 'fulfilled' | 'expired';
+  /** 已达最高进度，范围为 0–1。 */
+  progress: number;
+  baseline: number; // 初始进度
+  winsAtStart?: number;
+  halfway?: 'advanced' | 'stalled';
+  /** 亡师之仇对应的对方门派 ID。 */
+  rivalId?: string;
+}
+
 export interface Disciple {
   id: string;
   name: string;
@@ -88,6 +102,7 @@ export interface Disciple {
   weapon?: string; // item id
   task: Assignment;
   masterId?: string;
+  aspiration?: Aspiration;
   expedition?: { regionId: string; remaining: number };
   joinedTurn: number;
   /** 突破失败次数（瓶颈） */

@@ -1,3 +1,4 @@
+import { ASPIRATIONS } from '../data/aspirations';
 import * as core from '../data/core';
 import * as items from '../data/items';
 import * as names from '../data/names';
@@ -9,6 +10,7 @@ import * as world from '../data/world';
 import { validateGameData } from './dataSchema';
 
 export const DATA_TABLES = {
+  aspirations: { ASPIRATIONS },
   core: {
     ATTR_NAMES: core.ATTR_NAMES,
     ATTR_KEYS: core.ATTR_KEYS,
@@ -136,6 +138,10 @@ function prepareMod(raw: unknown) {
 }
 
 export const validateMod = (raw: unknown) => prepareMod(raw).mod;
+
+export function saveGameData(mod?: GameMod) {
+  return mod ? prepareMod(mod).data : base;
+}
 
 export function activateGameData(mod?: GameMod) {
   install(mod ? prepareMod(mod).data : structuredClone(base));

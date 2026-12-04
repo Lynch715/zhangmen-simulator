@@ -1,4 +1,5 @@
 import { chance, clamp, pick, weighted } from './rng';
+import { addHistory } from './disciple';
 import type { Disciple, GameState, Relation } from './types';
 import { alive, log } from './world';
 
@@ -39,6 +40,16 @@ export function detachRelations(g: GameState, person: Disciple, died = false) {
   }
   delete person.masterId;
   g.relations = g.relations.filter((r) => r.a !== person.id && r.b !== person.id);
+}
+
+export function leaveSect(g: GameState, d: Disciple, text: string) {
+  log(g, '人事', text, undefined, true);
+  d.alive = false;
+  addHistory(g, d, '叛出师门');
+  detachRelations(g, d);
+  g.disciples = g.disciples.filter((member) => member !== d);
+  g.tournamentEntrants = g.tournamentEntrants.filter((id) => id !== d.id);
+  g.stats.deserted++;
 }
 
 function change(g: GameState, d: Disciple, mood: number, loyalty: number, cause: string) {

@@ -56,6 +56,7 @@ import { Finance, UpgradeReserve } from './Finance';
 import { CreationPanel } from './CreationPanel';
 import { DecisionLetter } from './DecisionLetter';
 import { PageBanner } from './PageBanner';
+import { AspirationWatch } from './Aspiration';
 
 // ===== 总览 =====
 export function Overview() {
@@ -135,6 +136,7 @@ export function Overview() {
           </div>
         </div>
       </div>
+      <AspirationWatch />
       <Finance />
       <div className="grid overview-records">
         <div className="card">

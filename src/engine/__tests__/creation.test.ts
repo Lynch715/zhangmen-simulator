@@ -72,7 +72,7 @@ it('v7 迁移补齐自创武学，正式 JSON 存读保留定义与来源', () =
   const old = JSON.parse(JSON.stringify(g));
   old.version = 7;
   delete old.authoredSkills;
-  expect(migrateSave(old)).toMatchObject({ version: 10, authoredSkills: {} });
+  expect(migrateSave(old)).toMatchObject({ version: 11, authoredSkills: {} });
   createSkill(g, request);
   const id = g.library.at(-1)!;
   const restored = migrateSave(JSON.parse(JSON.stringify(g)))!;

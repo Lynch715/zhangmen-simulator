@@ -3,10 +3,12 @@
 // 无界面批量模拟：npm run sim -- [年数] [种子]
 // 用简单 AI 策略自动经营，输出数值统计，用于调平衡。
 import { readFileSync } from 'node:fs';
+import { aspirationDef } from '../engine/aspirations';
 import { DATA_TABLES, installBaseData } from '../engine/gameData';
 import { BALANCE, REALMS, BUILDING_IDS } from '../data/core';
 import { buildingCost, wageFor } from '../engine/economy';
 import { ITEM_MAP } from '../data/items';
+import { QUESTS } from '../data/quests';
 import { skillDef } from '../engine/skillCatalog';
 import { REGIONS } from '../data/world';
 import { chooseDecision, decisionBlock, decisionStep } from '../engine/decisions';
@@ -145,6 +147,9 @@ function ai(g: GameState) {
   for (const d of ds) {
     if (d.rank === '外门' && d.realm >= 1) setRank(g, d.id, '内门');
     if (d.rank === '内门' && d.realm >= 2) setRank(g, d.id, '亲传');
+    const goal = d.aspiration?.status === 'active' ? aspirationDef(d)?.goal : undefined;
+    if (goal?.kind === 'rank' && goal.rank === '长老' && d.rank === '亲传' && d.realm >= 3 && g.res.silver > 3500)
+      setRank(g, d.id, '长老');
   }
   if (g.turn % 3 === 0) {
     for (const student of ds.filter((d) => d.realm < 3 && d.rank !== '掌门' && !d.masterId)) {
@@ -209,12 +214,26 @@ function ai(g: GameState) {
       .map((id) => skillDef(g, id))
       .filter((s) => !canLearn(d, s))
       .sort((a, b) => b.grade - a.grade);
+    const goal = d.aspiration?.status === 'active' ? aspirationDef(d)?.goal : undefined;
+    const wanted =
+      goal?.kind === 'skill'
+        ? learnable
+            .filter((s) => s.type === goal.type)
+            .sort((a, b) => {
+              const fraction = (id: string, maxLevel: number) => {
+                const learned = d.skills.find((s) => s.id === id);
+                return ((learned?.level ?? 0) + (learned?.progress ?? 0) / 100) / maxLevel;
+              };
+              return fraction(b.id, b.maxLevel) - fraction(a.id, a.maxLevel) || a.difficulty - b.difficulty;
+            })[0]
+        : undefined;
     const r = rand(g);
     if (r < 0.12 && d.injury < 10) {
       const reg = REGIONS.filter((x) => x.danger <= d.realm + 1);
-      d.task = { kind: '历练', regionId: pick(g, reg).id };
+      const personalRegion = goal?.kind === 'quest' && QUESTS.find((q) => q.id === goal.questId)?.steps[0].req?.region;
+      d.task = { kind: '历练', regionId: personalRegion || pick(g, reg).id };
     } else if (r < (best.slice(0, 5).includes(d) ? 0.46 : 0.72) && learnable.length)
-      d.task = { kind: '研习', skillId: pick(g, learnable.slice(0, 3)).id };
+      d.task = { kind: '研习', skillId: wanted?.id ?? pick(g, learnable.slice(0, 3)).id };
     else d.task = { kind: '修炼' };
   }
   if (g.turn % 36 === 28 && g.turn > 108) {
@@ -258,6 +277,15 @@ for (let y = 0; y < years; y++) {
   }
 }
 console.log('stats', g.stats, 'buildings', BUILDING_IDS.map((b) => b + g.buildings[b]).join(' '));
+console.log(
+  '志向结算',
+  Object.fromEntries(
+    ['active', 'fulfilled', 'expired'].map((status) => [
+      status,
+      g.disciples.filter((d) => d.aspiration?.status === status).length,
+    ]),
+  ),
+);
 console.log('高手榜:');
 for (const h of heroRanking(g, 12))
   console.log(`  ${h.d.name} ${h.sect} ${REALMS[h.d.realm].name} 战力${h.power} 年龄${h.d.age}`);

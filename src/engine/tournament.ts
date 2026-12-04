@@ -1,4 +1,5 @@
 import { REALMS } from '../data/core';
+import { aspirationDef, creditAspiration } from './aspirations';
 import { addHistory, genDisciple, maxNeili, powerScore, yearLabel } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { dropSkill } from './expedition';
@@ -116,6 +117,8 @@ export function runTournament(g: GameState) {
     e.d.fame += FAME[p];
     e.d.mood = Math.min(100, e.d.mood + (p >= 2 ? 20 : -5));
     addHistory(g, e.d, `武林大会${PLACE[p]}`);
+    const goal = aspirationDef(e.d)?.goal;
+    if (goal?.kind === 'tournament') creditAspiration(g, e.d, Math.min(1, (p + 1) / (goal.place === 8 ? 2 : 3)));
     lines.push(`${e.d.name}：${PLACE[p]}（声望+${FAME[p]} 银两+${SILVER[p]}）`);
   }
   if (best === 4) {

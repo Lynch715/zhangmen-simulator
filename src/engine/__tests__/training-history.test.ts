@@ -94,7 +94,7 @@ it('历练的实际修为和武学收益计入当旬', () => {
   expect(g.trainingHistory[0].disciples[d.id]).toEqual({ cultivation: 85, breakthrough: 0, skills: { tuna: 122 } });
 });
 
-it('v9 存档从首次过旬开始记实绩，v10 保存后恢复', () => {
+it('v9 存档从首次过旬开始记实绩，v11 保存后恢复', () => {
   const g = start();
   advanceTurn(g);
   advanceTurn(g);

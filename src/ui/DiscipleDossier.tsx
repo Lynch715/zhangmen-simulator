@@ -7,6 +7,7 @@ import { AptTag, Realm } from './common';
 import { useGame } from './context';
 import { Portrait } from './Portrait';
 import { TaskCell } from './TaskCell';
+import { AspirationRecord } from './Aspiration';
 
 function traitTone(name: string) {
   const trait = TRAIT_MAP[name];
@@ -70,6 +71,7 @@ export function DiscipleDossier({ d, alignment }: { d: Disciple; alignment: Alig
           <span>{strengths[1]}</span>
         </div>
       </div>
+      <AspirationRecord d={d} />
       <div className="dossier-task">
         <TaskCell d={d} />
       </div>

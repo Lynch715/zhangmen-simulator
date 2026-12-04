@@ -4,6 +4,7 @@ import { ENEMIES } from '../data/names';
 import { SKILLS } from '../data/skills';
 import { skillDef } from './skillCatalog';
 import { EVENTS, REGION_MAP, type EventDef } from '../data/world';
+import { assignAspiration } from './aspirations';
 import { addHistory, genDisciple, maxNeili, traitMod } from './disciple';
 import { applyAftermath, fight, toFighter } from './combat';
 import { offerQuest, unmetCondition } from './decisions';
@@ -211,6 +212,7 @@ export function applyOut(
     if (alive(g).length < capacity(g)) {
       c.disciple.joinedTurn = g.turn;
       g.disciples.push(c.disciple);
+      assignAspiration(g, c.disciple);
       g.stats.recruited++;
       res.push(`${c.disciple.name}入门`);
     } else {

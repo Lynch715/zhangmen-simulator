@@ -1,4 +1,6 @@
 import { BALANCE, BUILDING_IDS, RANKS, RANK_LIMITS, TASKS } from '../data/core';
+import { ASPIRATION_RANK_REALM } from '../data/aspirations';
+import { assignAspiration, settleAspiration } from './aspirations';
 import { buildingCost } from './economy';
 import { ITEM_MAP } from '../data/items';
 import { GRADE_PRICE } from '../data/skills';
@@ -7,7 +9,8 @@ import { REGION_MAP, SECTS } from '../data/world';
 import { addHistory, canLearn, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { formAlliance } from './diplomacy';
-import { validateAuthoredSkills, validateLedger, validateTrainingHistory } from './dataSchema';
+import { validateAspiration, validateAuthoredSkills, validateLedger, validateTrainingHistory } from './dataSchema';
+import { saveGameData } from './gameData';
 import { adjustResource, openingLedgerMonth } from './ledger';
 import { creationCost } from './creation';
 import { detachRelations } from './relations';
@@ -29,7 +32,7 @@ import {
   trimLogDetails,
 } from './world';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export const ORIGINS: Record<
   Alignment,
@@ -122,6 +125,7 @@ export function newGame(
   refreshMarket(g);
   g.log = [];
   log(g, '系统', `${zm.name}于天元元年正月开山立派，${sectName}自此创立！（${o.label}）`, [o.desc], true);
+  for (const d of g.disciples) assignAspiration(g, d);
   return g;
 }
 
@@ -168,6 +172,7 @@ export function recruit(g: GameState, idx: number) {
   g.candidates.splice(idx, 1);
   g.stats.recruited++;
   addHistory(g, c.disciple, `拜入${g.sectName}`);
+  assignAspiration(g, c.disciple);
   log(g, '招徒', `${c.disciple.name}拜入门下，成为外门弟子。（安家银${c.cost}）`);
   return `${c.disciple.name}拜入门下`;
 }
@@ -188,14 +193,14 @@ export function setRank(g: GameState, id: string, rank: Rank) {
   if (!d || d.rank === '掌门' || rank === '掌门') return fail('不可');
   const lim = RANK_LIMITS[rank];
   if (lim && alive(g).filter((x) => x.rank === rank).length >= lim) return fail(`${rank}名额已满（${lim}）`);
-  const req: Partial<Record<Rank, number>> = { 内门: 1, 亲传: 2, 长老: 3 };
-  if ((req[rank] ?? 0) > d.realm) return fail(`境界不足`);
+  if (rank !== '外门' && ASPIRATION_RANK_REALM[rank] > d.realm) return fail(`境界不足`);
   const up = RANKS[rank].order < RANKS[d.rank].order;
   d.loyalty = clamp(d.loyalty + (up ? 15 : -25), 0, 100);
   d.mood = clamp(d.mood + (up ? 10 : -20), 0, 100);
   log(g, '人事', `${d.name}由${d.rank}${up ? '晋升' : '贬为'}${rank}。`);
   addHistory(g, d, `${up ? '晋升' : '贬为'}${rank}`);
   d.rank = rank;
+  settleAspiration(g, d);
   return `${d.name}现为${rank}`;
 }
 
@@ -354,6 +359,7 @@ export function visit(g: GameState, rid: string, did: string) {
     d.cultivation += 30;
     log(g, '江湖', `${d.name}拜访${r.name}，不敌${opp.name}，颇有所得（修为+30）。`, res.log);
   }
+  settleAspiration(g, d);
   return res.winner === 0 ? '切磋获胜' : '切磋落败';
 }
 
@@ -491,6 +497,21 @@ export function migrateSave(raw: unknown): GameState | null {
     validateAuthoredSkills(g.authoredSkills);
     validateLedger(g.ledger, g.turn);
     validateTrainingHistory(g.trainingHistory, g.turn);
+    if (g.version === 10) {
+      const data = saveGameData(g.mod);
+      const skills = new Map(data.skills.SKILLS.map((s) => [s.id, s]));
+      for (const d of g.disciples) {
+        assignAspiration(
+          g,
+          d,
+          data.aspirations.ASPIRATIONS,
+          (_, id) => g.authoredSkills[id]?.definition ?? skills.get(id),
+          false,
+        );
+      }
+      g.version = 11;
+    }
+    for (const d of [...g.disciples, ...(g.graveyard ?? [])]) validateAspiration(d.aspiration, g.turn);
   } catch {
     return null;
   }

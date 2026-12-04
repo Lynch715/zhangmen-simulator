@@ -24,7 +24,7 @@ npm run build    # 生成 dist/ 静态网页
 
 ## 维护数据与导入 mod
 
-修改 `src/data/` 后运行 `npm run export-data`，将 8 张表导出到 `public/data/`。网页启动和 `npm run sim` 均读取这套 JSON。发布静态站点时，将 `dist/data/` 与入口页一起部署。
+修改 `src/data/` 后运行 `npm run export-data`，将数据表导出到 `public/data/`。网页启动和 `npm run sim` 均读取这套 JSON。发布静态站点时，将 `dist/data/` 与入口页一起部署。
 
 在开山立派界面选择「导入 mod JSON」。下例修改一条已有武学，并追加丹药。
 
@@ -57,6 +57,7 @@ npm run build    # 生成 dist/ 静态网页
 - 条目内的对象和数组整项替换。例如改武学的 `scale` 时，请提供希望保留的全部系数。境界和日期等按位置使用的表以完整数组替换。建筑、身份、差事等引擎预设的键可改写参数。
 - 导入时检查数据类型、范围和引用。mod 随开局存档保存，读取普通存档时使用默认资料。年鉴从当前版本结算的第一个年终开始记录。
 - 普通历练事件的 `req` 支持地区 ID（`region`）、门风（`alignments`，例如 `["正", "中"]`）、属性下限（`attrs`）、境界序号下限（`realm`）和持有物品 ID（`item`）。
+- 志向表 `aspirations.ASPIRATIONS` 按 ID 覆盖或追加。`years` 省略时不限期。`goal.kind` 决定完成条件，`attribute`、`traits` 用于分配权重。个人奇遇设 `personal: true`，达成志向的结束选项设 `fulfillsAspiration: true`。
 - `npm test` 运行引擎与数据测试，`npm run build` 运行 TypeScript 检查并构建静态站点。
 
 ## 维护离线字库

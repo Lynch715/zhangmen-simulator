@@ -95,7 +95,7 @@ it('有负产出 mod 的旧库存可以读入，月末归零沿用既有结算',
   expect(migrateSave(JSON.parse(JSON.stringify(g)))?.ledger).toEqual(g.ledger);
 });
 
-it('v8 中月读档从当旬起记，v10 回读保留账期与实收', () => {
+it('v8 中月读档从当旬起记，v11 回读保留账期与实收', () => {
   const old = start();
   old.turn = 14;
   const g = migrateSave(previousSave(old))!;

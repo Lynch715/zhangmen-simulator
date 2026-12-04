@@ -20,6 +20,7 @@ import { alive, capacity, playerAlign } from '../engine/world';
 import { AptTag, Bar, Realm, Reckon, TableScroll } from './common';
 import { useGame, useSort } from './context';
 import { DiscipleDossier, TraitTags } from './DiscipleDossier';
+import { AspirationRecord } from './Aspiration';
 import { attrColor, goodColor, signed, warnColor } from './format';
 import { Portrait } from './Portrait';
 import { TaskCell } from './TaskCell';
@@ -328,6 +329,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
           {dead && <span className="cinnabar">已故/离派</span>}
         </div>
       </header>
+      <AspirationRecord d={d} detailed />
       <div className="kv">
         <span>修为</span>
         <span>
