@@ -77,7 +77,7 @@ export function Overview() {
   return (
     <div className="grid">
       <div className="row">
-        <h2>门派总览</h2>
+        <h2 className="title-slip">门派总览</h2>
         <span className="sp" />
         {g.retreat ? (
           <span className="gamboge">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span>
@@ -193,7 +193,7 @@ export function Recruit() {
   const { g, act } = useGame();
   return (
     <div>
-      <h2>山门 · 拜师者</h2>
+      <h2 className="title-slip">山门 · 拜师者</h2>
       <p className="dim">
         每月初刷新。属性为掌门目测的大致范围（掌门悟性越高越准）。当前弟子 {alive(g).length}/{capacity(g)}。
       </p>
@@ -255,7 +255,7 @@ export function Library() {
   const list = [...g.library].sort((a, b) => skillDef(g, b).grade - skillDef(g, a).grade);
   return (
     <div>
-      <h2>
+      <h2 className="title-slip">
         藏经阁（{g.library.length}/{libraryCap(g)}）
       </h2>
       <CreationPanel />
@@ -349,7 +349,7 @@ export function Buildings() {
   const { g, act } = useGame();
   return (
     <div>
-      <h2>门派建筑</h2>
+      <h2 className="title-slip">门派建筑</h2>
       <div className="row">
         {g.retreat ? (
           <span className="gamboge">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span>
@@ -438,7 +438,7 @@ export function Storage() {
   return (
     <div className="grid g2">
       <div>
-        <h2>仓库</h2>
+        <h2 className="title-slip">仓库</h2>
         <div className="card">
           <TableScroll label="仓库物品">
             <table>
@@ -487,7 +487,7 @@ export function Storage() {
         </div>
       </div>
       <div>
-        <h2>坊市</h2>
+        <h2 className="title-slip">坊市</h2>
         {g.buildings['坊市'] <= 0 ? (
           <div className="card faint">尚未建造坊市。</div>
         ) : (
@@ -612,7 +612,7 @@ export function Jianghu() {
   return (
     <div className="grid" style={{ gap: 14 }}>
       <div>
-        <h2>江湖门派</h2>
+        <h2 className="title-slip">江湖门派</h2>
         <TableScroll label="江湖门派" card>
           <table>
             <thead>
@@ -803,7 +803,7 @@ export function Tournament() {
   const ds = alive(g);
   return (
     <div>
-      <h2>武林大会</h2>
+      <h2 className="title-slip">武林大会</h2>
       <p className="dim">
         每年{MONTHS[Math.floor(BALANCE.tournamentTurn / 3)]}
         {XUN[BALANCE.tournamentTurn % 3]}于洛阳举行，十六人单败淘汰。本派最多派 2 人（须在山、未闭关、伤势 &lt;
@@ -911,7 +911,7 @@ export function Log() {
   return (
     <div>
       <div className="row">
-        <h2>江湖纪事</h2>
+        <h2 className="title-slip">江湖纪事</h2>
         <span className="sp" />
         {KINDS.map((k) => (
           <label key={k} className="row" style={{ gap: 2 }}>
@@ -964,7 +964,7 @@ export function Graveyard() {
   const { g, openDisciple } = useGame();
   return (
     <div>
-      <h2>英灵殿</h2>
+      <h2 className="title-slip">英灵殿</h2>
       <div className="card">
         <TableScroll label="英灵殿名册">
           <table>
@@ -1008,7 +1008,7 @@ export function Wars() {
   const { g, act } = useGame();
   return (
     <div className="grid">
-      <h2>战事</h2>
+      <h2 className="title-slip">战事</h2>
       {g.wars.length === 0 && <p className="faint">尚无战事。可在江湖页向敌对门派宣战。</p>}
       {[...g.wars].reverse().map((w) => (
         <div key={w.id} className="card">
@@ -1056,7 +1056,7 @@ export function Decisions() {
   const { g, act } = useGame();
   return (
     <div className="grid">
-      <h2>奇遇与门务</h2>
+      <h2 className="title-slip">奇遇与门务</h2>
       {g.decisions.length === 0 && <p className="faint">暂无待决之事。</p>}
       {g.retreat && g.decisions.length > 0 && <p className="dim">掌门闭关中，可过旬或过月等待出关。</p>}
       {g.decisions.map((p) => {

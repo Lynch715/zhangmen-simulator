@@ -4,19 +4,28 @@ import { ITEM_MAP } from '../data/items';
 import { GRADE_NAMES } from '../data/skills';
 import { skillDef } from '../engine/skillCatalog';
 import { TRAIT_MAP } from '../data/traits';
-import { aptitudeScore, cultivateRate, learnRate, maxHp, maxNeili, powerScore } from '../engine/disciple';
+import {
+  aptitudeScore,
+  breakthroughDetails,
+  cultivateRate,
+  learnRateDetails,
+  maxHp,
+  maxNeili,
+  powerScore,
+} from '../engine/disciple';
 import { dismiss, setRank, toggleEntrant } from '../engine/game';
 import { assignMaster, displayedRelation } from '../engine/relations';
 import { applyItem } from '../engine/turn';
 import type { Disciple, GameState, Rank, TaskKind } from '../engine/types';
 import { alive, capacity } from '../engine/world';
-import { AptTag, Bar, Realm, TableScroll } from './common';
+import { AptTag, Bar, Realm, Reckon, TableScroll } from './common';
 import { useGame, useSort } from './context';
-import { attrColor, goodColor, warnColor } from './format';
+import { attrColor, goodColor, signed, warnColor } from './format';
 import { TaskCell } from './TaskCell';
 import { TrainingPanel } from './TrainingPanel';
 
 const find = (g: GameState, id: string) => g.disciples.find((d) => d.id === id)!;
+const percent = (value: number) => Math.round(value * 1000) / 10;
 
 export function Disciples() {
   const { g, act, openDisciple } = useGame();
@@ -47,7 +56,7 @@ export function Disciples() {
   return (
     <div>
       <div className="row">
-        <h2>
+        <h2 className="title-slip">
           {training ? '弟子培养' : '弟子名册'}（{ds.length}/{capacity(g)}）
         </h2>
         <div className="row" role="group" aria-label="弟子视图">
@@ -192,12 +201,13 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
   const d = g.disciples.find((x) => x.id === id) ?? g.graveyard.find((x) => x.id === id);
   if (!d) return null;
   const cr = cultivateRate(g, d);
+  const bt = breakthroughDetails(g, d);
   const usable = Object.entries(g.items).filter(([, n]) => n > 0);
   const dead = !d.alive;
   return (
     <aside className="drawer" aria-label={`${d.name}详情`}>
       <div className="row drawer-heading">
-        <h2>{d.name}</h2>
+        <h2 className="title-slip">{d.name}</h2>
         <span className="dim">
           {d.gender} · {d.age}岁 · 寿元{d.lifespan}
         </span>
@@ -221,17 +231,29 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
         <span>修为</span>
         <span>
           {Math.round(d.cultivation)} / {REALMS[d.realm].need ?? '—'}{' '}
-          {d.bottleneck > 0 && <span className="cinnabar">（瓶颈×{d.bottleneck}）</span>}
-          {d.btBoost > 0 && <span className="malachite"> 突破+{Math.round(d.btBoost * 100)}%</span>}
+          {d.bottleneck > 0 && <span className="cinnabar">（瓶颈 {d.bottleneck} 次）</span>}
         </span>
         <span>修炼速度</span>
-        <span>
-          {cr.value}/旬{' '}
-          <span className="faint">
-            = 基础{cr.parts.base} ×属性{cr.parts.attr.toFixed(2)} ×性格{cr.parts.trait.toFixed(2)} ×练武场
-            {cr.parts.building.toFixed(2)} ×内功{cr.parts.neigong.toFixed(2)} ×状态{cr.parts.state.toFixed(2)}
-          </span>
-        </span>
+        <Reckon summary={`修炼 ${cr.value}/旬`}>
+          基础 {cr.parts.base} × 属性 {cr.parts.attr.toFixed(2)} × 性格 {cr.parts.trait.toFixed(2)} × 练武场{' '}
+          {cr.parts.building.toFixed(2)} × 内功 {cr.parts.neigong.toFixed(2)} × 状态 {cr.parts.state.toFixed(2)}
+        </Reckon>
+        <span>冲关机会</span>
+        {bt ? (
+          <Reckon summary={`突破 ${percent(bt.value)}%`}>
+            <div>
+              基础 {percent(bt.parts.base)}%，悟性与心性 {signed(percent(bt.parts.attr))}%，内功{' '}
+              {signed(percent(bt.parts.neigong))}%，练武场 {signed(percent(bt.parts.building))}%，性格{' '}
+              {signed(percent(bt.parts.trait))}%，额外加成 {signed(percent(bt.parts.boost))}%，瓶颈{' '}
+              {signed(percent(bt.parts.bottleneck))}%。
+            </div>
+            <div>
+              概率限于 {percent(bt.limits.min)}%–{percent(bt.limits.max)}%。结算时修为达标且伤势不高于 50 才会冲关。
+            </div>
+          </Reckon>
+        ) : (
+          <span className="dim">境界已满</span>
+        )}
         <span>气血 / 内力</span>
         <span>
           {maxHp(d)} / {Math.round(d.neili)}·{maxNeili(g, d)}
@@ -279,6 +301,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
           <tbody>
             {d.skills.map((s) => {
               const def = skillDef(g, s.id);
+              const study = s.level < def.maxLevel ? learnRateDetails(g, d, def) : null;
               return (
                 <tr key={s.id}>
                   <td title={def.desc}>
@@ -294,7 +317,21 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
                   <td>
                     <Bar v={s.progress} w={60} />
                   </td>
-                  <td className="dim">{s.level < def.maxLevel ? learnRate(g, d, def) : '—'}</td>
+                  <td>
+                    {study ? (
+                      <Reckon summary={`研习 ${study.value}/旬`}>
+                        <div>
+                          基础 {study.parts.base} × 悟性 {study.parts.attr.toFixed(2)} × 性格{' '}
+                          {study.parts.trait.toFixed(2)} × 藏经阁 {study.parts.building.toFixed(2)} × 心情{' '}
+                          {study.parts.mood.toFixed(2)} × 伤势 {study.parts.injury.toFixed(2)} ÷ 武学难度{' '}
+                          {study.parts.difficulty} ÷ 层数系数 {study.parts.level.toFixed(2)}
+                        </div>
+                        <div>师徒或传功加成随研习差事另计。</div>
+                      </Reckon>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
                   <td>
                     {!dead && def.type === '内功' && s.level > 0 && d.mainNeigong !== s.id && (
                       <button

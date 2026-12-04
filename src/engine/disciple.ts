@@ -128,37 +128,51 @@ export function cultivateRate(g: GameState, d: Disciple) {
   return { value: Math.max(1, Math.round(v)), parts };
 }
 
-export function learnRate(g: GameState, d: Disciple, s: SkillDef, teacherBonus = 0) {
+export function learnRateDetails(g: GameState, d: Disciple, s: SkillDef, teacherBonus = 0) {
   const cur = d.skills.find((x) => x.id === s.id);
   const lv = cur?.level ?? 0;
+  const parts = {
+    base: 10,
+    attr: d.attrs.wuxing / 50,
+    trait: 1 + traitMod(d, 'learn'),
+    building: 1 + g.buildings['藏经阁'] * 0.08,
+    teacher: 1 + teacherBonus,
+    mood: 0.7 + d.mood / 333,
+    injury: 1 - d.injury / 150,
+    difficulty: s.difficulty,
+    level: 1 + lv * 0.15,
+  };
   const v =
-    (10 *
-      (d.attrs.wuxing / 50) *
-      (1 + traitMod(d, 'learn')) *
-      (1 + g.buildings['藏经阁'] * 0.08) *
-      (1 + teacherBonus) *
-      (0.7 + d.mood / 333) *
-      (1 - d.injury / 150)) /
-    s.difficulty /
-    (1 + lv * 0.15);
-  return Math.max(0.5, Math.round(v * 10) / 10);
+    (parts.base * parts.attr * parts.trait * parts.building * parts.teacher * parts.mood * parts.injury) /
+    parts.difficulty /
+    parts.level;
+  return { value: Math.max(0.5, Math.round(v * 10) / 10), parts };
 }
 
-export function breakthroughChance(g: GameState, d: Disciple) {
+export function learnRate(g: GameState, d: Disciple, s: SkillDef, teacherBonus = 0) {
+  return learnRateDetails(g, d, s, teacherBonus).value;
+}
+
+export function breakthroughDetails(g: GameState, d: Disciple) {
   const realm = REALMS[d.realm];
   if (d.realm >= REALMS.length - 1 || realm.need === null) return null;
   const ng = mainNeigong(d);
-  return clamp(
-    realm.base +
-      (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002 +
-      (ng ? skillDef(g, ng.id).grade * 0.03 : 0) +
-      g.buildings['练武场'] * 0.01 +
-      traitMod(d, 'breakthrough') +
-      d.btBoost +
-      d.bottleneck * 0.03,
-    0.02,
-    0.98,
-  );
+  const parts = {
+    base: realm.base,
+    attr: (d.attrs.wuxing + d.attrs.xinxing - 100) * 0.002,
+    neigong: ng ? skillDef(g, ng.id).grade * 0.03 : 0,
+    building: g.buildings['练武场'] * 0.01,
+    trait: traitMod(d, 'breakthrough'),
+    boost: d.btBoost,
+    bottleneck: d.bottleneck * 0.03,
+  };
+  const limits = { min: 0.02, max: 0.98 };
+  const sum = parts.base + parts.attr + parts.neigong + parts.building + parts.trait + parts.boost + parts.bottleneck;
+  return { value: clamp(sum, limits.min, limits.max), parts, limits };
+}
+
+export function breakthroughChance(g: GameState, d: Disciple) {
+  return breakthroughDetails(g, d)?.value ?? null;
 }
 
 export function canLearn(d: Disciple, s: SkillDef): string | null {

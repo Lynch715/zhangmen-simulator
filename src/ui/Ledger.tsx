@@ -35,7 +35,9 @@ export function Ledger() {
   return (
     <section className="grid" aria-labelledby="ledger-heading">
       <header className="row">
-        <h2 id="ledger-heading">经营账本</h2>
+        <h2 className="title-slip" id="ledger-heading">
+          经营账本
+        </h2>
         <span className="sp" />
         <label className="row">
           资源

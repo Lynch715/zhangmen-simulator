@@ -54,6 +54,18 @@ export function Num({ v, c }: { v: number; c?: (v: number) => string }) {
   return <span style={{ color: c ? c(v) : undefined }}>{Math.round(v)}</span>;
 }
 
+export function Reckon({ summary, children }: { summary: ReactNode; children: ReactNode }) {
+  return (
+    <details className="reckon">
+      <summary>
+        {summary}
+        <span className="reckon-label">细算</span>
+      </summary>
+      <div className="reckon-body">{children}</div>
+    </details>
+  );
+}
+
 export function TableScroll({
   label,
   children,

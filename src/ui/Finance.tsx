@@ -1,5 +1,6 @@
 import { forecastMonth, type forecastUpgrade } from '../engine/economy';
 import { ledgerReport } from '../engine/ledger';
+import { Reckon } from './common';
 import { useGame } from './context';
 import { netColor, signed } from './format';
 
@@ -55,18 +56,25 @@ export function Finance() {
       <p className="dim">按未来三旬的差事、建筑与固定收支估算。</p>
       <div className="grid g2">
         <div>
-          <h4>银两</h4>
+          <Reckon
+            summary={
+              <>
+                银两 <span className={`digits ${netColor(net)}`}>{signed(net)} 两/月</span>
+              </>
+            }
+          >
+            <dl className="kv">
+              <dt>经营收入</dt>
+              <dd>{income.trade} 两</dd>
+              <dt>坊市产出</dt>
+              <dd>{income.market} 两</dd>
+              <dt>月钱</dt>
+              <dd>{expense.wages} 两</dd>
+              <dt>建筑维护</dt>
+              <dd>{expense.maintenance} 两</dd>
+            </dl>
+          </Reckon>
           <dl className="kv">
-            <dt>经营收入</dt>
-            <dd>{income.trade} 两</dd>
-            <dt>坊市产出</dt>
-            <dd>{income.market} 两</dd>
-            <dt>月钱</dt>
-            <dd>{expense.wages} 两</dd>
-            <dt>建筑维护</dt>
-            <dd>{expense.maintenance} 两</dd>
-            <dt>每月净额</dt>
-            <dd className={netColor(net)}>{signed(net)} 两</dd>
             <dt>本月已入账净额</dt>
             <dd className={netColor(silverActual)}>{signed(silverActual)} 两</dd>
             <dt>按月净额可支撑</dt>
@@ -84,16 +92,23 @@ export function Finance() {
           <ReserveWarning resource="银两" job="经营" months={monthsLeft} additionalWorkers={additionalWorkers} />
         </div>
         <div>
-          <h4>粮食</h4>
+          <Reckon
+            summary={
+              <>
+                粮食 <span className={`digits ${netColor(grain.net)}`}>{signed(grain.net)}/月</span>
+              </>
+            }
+          >
+            <dl className="kv">
+              <dt>农耕产出</dt>
+              <dd>{grain.income.farming}</dd>
+              <dt>农田产出</dt>
+              <dd>{grain.income.fields}</dd>
+              <dt>每月口粮</dt>
+              <dd>{grain.consumption}</dd>
+            </dl>
+          </Reckon>
           <dl className="kv">
-            <dt>农耕产出</dt>
-            <dd>{grain.income.farming}</dd>
-            <dt>农田产出</dt>
-            <dd>{grain.income.fields}</dd>
-            <dt>每月口粮</dt>
-            <dd>{grain.consumption}</dd>
-            <dt>每月净额</dt>
-            <dd className={netColor(grain.net)}>{signed(grain.net)}</dd>
             <dt>本月已入账净额</dt>
             <dd className={netColor(grainActual)}>{signed(grainActual)}</dd>
             <dt>库存可支撑</dt>

@@ -106,7 +106,7 @@ export function Yearbook() {
   return (
     <div className="grid">
       <div className="row">
-        <h2>年鉴</h2>
+        <h2 className="title-slip">年鉴</h2>
         <span className="sp" />
         {g.history.length > 0 && (
           <label className="row">

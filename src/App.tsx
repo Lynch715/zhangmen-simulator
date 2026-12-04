@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { turnLabel } from './engine/disciple';
+import { turnLabel, yearLabel } from './engine/disciple';
 import { forecastMonth } from './engine/economy';
 import { ORIGINS, clearAutoSave, listSaves, loadGame, migrateSave, newGame, saveGame } from './engine/game';
 import { activateGameData, validateMod, type GameMod } from './engine/gameData';
@@ -27,24 +27,42 @@ import { ThemeSetting } from './ui/ThemeSetting';
 import { Ledger } from './ui/Ledger';
 import { Yearbook } from './ui/Yearbook';
 
-const TABS = {
-  总览: Overview,
-  弟子: Disciples,
-  招徒: Recruit,
-  藏经阁: Library,
-  建筑: Buildings,
-  仓库坊市: Storage,
-  江湖: Jianghu,
-  武林大会: Tournament,
-  纪事: Log,
-  战事: Wars,
-  奇遇: Decisions,
-  年鉴: Yearbook,
-  经营账本: Ledger,
-  英灵殿: Graveyard,
-};
-type Tab = keyof typeof TABS;
-const TAB_ORDER = Object.keys(TABS) as Tab[];
+const TABS = [
+  {
+    group: '门内',
+    pages: [
+      ['总览', Overview],
+      ['弟子', Disciples],
+      ['招徒', Recruit],
+      ['藏经阁', Library],
+      ['建筑', Buildings],
+      ['仓库坊市', Storage],
+    ],
+  },
+  {
+    group: '江湖',
+    pages: [
+      ['江湖', Jianghu],
+      ['武林大会', Tournament],
+      ['战事', Wars],
+      ['奇遇', Decisions],
+    ],
+  },
+  {
+    group: '典籍',
+    pages: [
+      ['纪事', Log],
+      ['年鉴', Yearbook],
+      ['经营账本', Ledger],
+      ['英灵殿', Graveyard],
+    ],
+  },
+] as const;
+type TabEntry = (typeof TABS)[number]['pages'][number];
+type Tab = TabEntry[0];
+const TAB_PAGES = TABS.flatMap<TabEntry>(({ pages }) => pages);
+const PANELS = Object.fromEntries(TAB_PAGES);
+const TAB_ORDER = TAB_PAGES.map(([name]) => name);
 const TUTORIAL = [
   '先到「招徒」看山门来客。在「弟子」为门下分派修炼、经营或农耕，然后推进一旬。',
   '每月末要发月钱、付建筑维护费。粮仓或银库见底前，安排弟子劳作，或到坊市补粮。',
@@ -177,30 +195,31 @@ export default function App() {
     );
   const month = Math.floor(g.turn / 3);
   const tip = month < TUTORIAL.length && g.tutorialDismissed <= month && TUTORIAL[month];
-  const Panel = TABS[tab];
+  const Panel = PANELS[tab];
+  const year = yearLabel(g.turn);
   const forecast = forecastMonth(g);
   return (
     <GameCtx.Provider value={{ g, act, openDisciple: setDrawer, ask, openManagement: setTab }}>
       <div className="app">
         <header className="top">
           <div className="sect-heading">
-            <h1 className="title">{g.sectName}</h1>
-            <div className="row">
-              <SaveMenu
-                g={g}
-                onLoad={openSave}
-                open={saveOpen}
-                trigger={saveTrigger}
-                onToggle={() => (saveOpen ? closeSave() : setSaveOpen(true))}
-                onClose={closeSave}
-              />
-              <span className="tag gamboge">{sectTitle(g.fame)}</span>
+            <div className="sect-name">
+              <h1 className="title">{g.sectName}</h1>
+              <span className="seal sect-seal">{sectTitle(g.fame)}</span>
             </div>
+            <SaveMenu
+              g={g}
+              onLoad={openSave}
+              open={saveOpen}
+              trigger={saveTrigger}
+              onToggle={() => (saveOpen ? closeSave() : setSaveOpen(true))}
+              onClose={closeSave}
+            />
           </div>
-          <div className="top-resources" role="group" aria-label="时节与门派资源">
-            <span className="stat time-stat">
-              时节<b>{turnLabel(g.turn)}</b>
-            </span>
+          <div className="time-slip">
+            {year} · {turnLabel(g.turn).slice(year.length)}
+          </div>
+          <div className="top-resources" role="group" aria-label="门派资源">
             <span className="stat">
               银两
               <b className="digits">
@@ -229,11 +248,14 @@ export default function App() {
             </span>
           </div>
           <div className="turn-controls">
-            <button className="primary" onClick={() => advance(1)} disabled={!!g.gameOver}>
-              过一旬{' '}
-              <kbd className="shortcut-key" aria-hidden="true">
-                ␣
-              </kbd>
+            <button
+              className="primary seal advance-seal"
+              aria-keyshortcuts="Space"
+              title="快捷键 空格"
+              onClick={() => advance(1)}
+              disabled={!!g.gameOver}
+            >
+              过一旬
             </button>
             <button onClick={() => advance(3)} disabled={!!g.gameOver}>
               过一月
@@ -260,18 +282,29 @@ export default function App() {
         </header>
         <div className="body">
           <nav className="nav" aria-label="门派事务">
-            {TAB_ORDER.map((t, i) => (
-              <button
-                key={t}
-                ref={t === tab ? activeTab : undefined}
-                title={i < 9 ? `快捷键 ${i + 1}` : undefined}
-                className={t === tab ? 'quiet on' : 'quiet'}
-                aria-current={t === tab ? 'page' : undefined}
-                onClick={() => setTab(t)}
-              >
-                {t}
-                {t === '奇遇' && g.decisions.length > 0 ? ` (${g.decisions.length})` : ''}
-              </button>
+            {TABS.map(({ group, pages }) => (
+              <div className="nav-group" role="group" aria-label={group} key={group}>
+                <span className="nav-caption" aria-hidden="true">
+                  {group}
+                </span>
+                {pages.map(([t]) => {
+                  const key = TAB_ORDER.indexOf(t) + 1;
+                  return (
+                    <button
+                      key={t}
+                      ref={t === tab ? activeTab : undefined}
+                      title={key <= 9 ? `快捷键 ${key}` : undefined}
+                      aria-keyshortcuts={key <= 9 ? String(key) : undefined}
+                      className="quiet"
+                      aria-current={t === tab ? 'page' : undefined}
+                      onClick={() => setTab(t)}
+                    >
+                      {t}
+                      {t === '奇遇' && g.decisions.length > 0 ? ` (${g.decisions.length})` : ''}
+                    </button>
+                  );
+                })}
+              </div>
             ))}
           </nav>
           <main className="main" ref={main}>
