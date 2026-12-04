@@ -63,7 +63,7 @@ it('v6 存档为各派补充邀盟冷却，保留旧决定与种子状态', () =
   g.decisions.push({ id: 800, kind: '山门', eventId: 'plague', step: 0, expires: 4 });
   const before = structuredClone(g);
   const loaded = migrateSave(JSON.parse(JSON.stringify(g)))!;
-  expect(loaded.version).toBe(9);
+  expect(loaded.version).toBe(10);
   expect(loaded.rivals.every((r) => r.invitationUntil === 0)).toBe(true);
   expect(loaded.decisions).toEqual(before.decisions);
   expect(loaded.rngState).toBe(before.rngState);

@@ -7,7 +7,7 @@ import { REGION_MAP, SECTS } from '../data/world';
 import { addHistory, canLearn, genDisciple, powerScore } from './disciple';
 import { applyAftermath, fight, sparringFighter, toFighter } from './combat';
 import { formAlliance } from './diplomacy';
-import { validateAuthoredSkills, validateLedger } from './dataSchema';
+import { validateAuthoredSkills, validateLedger, validateTrainingHistory } from './dataSchema';
 import { adjustResource, openingLedgerMonth } from './ledger';
 import { creationCost } from './creation';
 import { detachRelations } from './relations';
@@ -29,7 +29,7 @@ import {
   trimLogDetails,
 } from './world';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export const ORIGINS: Record<
   Alignment,
@@ -70,6 +70,7 @@ export function newGame(
     version: SAVE_VERSION,
     seed,
     history: [],
+    trainingHistory: [],
     tutorialDismissed: 0,
     pauseOnSeasonDecision: true,
     rngState: seed,
@@ -482,9 +483,14 @@ export function migrateSave(raw: unknown): GameState | null {
     g.ledger = [openingLedgerMonth(g.turn, g.res)];
     g.version = 9;
   }
+  if (g.version === 9) {
+    g.trainingHistory = [];
+    g.version = 10;
+  }
   try {
     validateAuthoredSkills(g.authoredSkills);
     validateLedger(g.ledger, g.turn);
+    validateTrainingHistory(g.trainingHistory, g.turn);
   } catch {
     return null;
   }

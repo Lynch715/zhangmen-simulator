@@ -12,6 +12,7 @@ import { detachRelations, masterBreakthrough, monthlyRelations, rivalTraining } 
 import { chance, clamp, pick, randInt, weighted } from './rng';
 import { runTournament } from './tournament';
 import { trainingContext, trainingPlan } from './training';
+import { captureTraining, recordTraining } from './trainingHistory';
 import type { Disciple, GameState } from './types';
 import {
   alive,
@@ -56,6 +57,7 @@ export function advanceTurn(g: GameState) {
   if (g.gameOver) return;
   const xun = g.turn % 3;
   const ds = alive(g);
+  const trainingBefore = captureTraining(g, ds);
   const trained = new Set<string>();
   const prod = { grain: 0, silver: 0, herbs: 0, iron: 0 };
   const report: string[] = [];
@@ -160,7 +162,12 @@ export function advanceTurn(g: GameState) {
   rivalTraining(g, trained);
 
   // —— 突破
-  for (const d of alive(g)) tryBreakthrough(g, d);
+  const breakthroughAdjustments = new Map<string, number>();
+  for (const d of alive(g)) {
+    const before = d.cultivation;
+    tryBreakthrough(g, d);
+    if (d.cultivation !== before) breakthroughAdjustments.set(d.id, d.cultivation - before);
+  }
 
   // —— 建筑产出
   const fixed = { grain: fieldOutput(g), silver: marketOutput(g), herbs: g.buildings['药圃'] * 3, iron: 0 };
@@ -270,6 +277,7 @@ export function advanceTurn(g: GameState) {
   // —— 年终
   if (g.turn % 36 === 35) yearEnd(g);
 
+  recordTraining(g, trainingBefore, breakthroughAdjustments);
   g.turn++;
   if (g.turn % 3 === 0) openLedgerMonth(g);
   finishRetreat(g);

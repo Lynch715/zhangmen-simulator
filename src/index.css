@@ -466,6 +466,29 @@ tbody tr:last-child td {
   white-space: normal;
 }
 
+.training-view {
+  margin-top: 10px;
+}
+
+.training-view p {
+  margin: 0;
+}
+
+.training-periods {
+  display: grid;
+  gap: 5px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-meta);
+}
+
+.training-period {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 tr.click {
   cursor: pointer;
 }

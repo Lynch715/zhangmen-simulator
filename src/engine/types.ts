@@ -1,6 +1,7 @@
 // ===== 核心类型定义 =====
 import type { GameMod } from './gameData';
 import type { LedgerMonth } from './ledger';
+import type { TrainingTurn } from './trainingHistory';
 
 export type AttrKey = 'gengu' | 'wuxing' | 'shenfa' | 'bili' | 'fuyuan' | 'xinxing';
 export type Attrs = Record<AttrKey, number>;
@@ -225,6 +226,7 @@ export interface GameState {
   seed: number;
   mod?: GameMod;
   history: YearRecord[];
+  trainingHistory: TrainingTurn[];
   tutorialDismissed: number;
   pauseOnSeasonDecision: boolean;
   rngState: number;

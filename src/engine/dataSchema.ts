@@ -1,5 +1,6 @@
 import type { GameData } from './gameData';
 import { LEDGER_MONTH_LIMIT, LEDGER_SOURCES, RESOURCE_KEYS } from './ledger';
+import { TRAINING_HISTORY_LIMIT } from './trainingHistory';
 import type { EventCondition } from './types';
 
 type Check = (value: unknown, path: string) => void;
@@ -198,6 +199,26 @@ export function validateLedger(input: unknown, turn: number) {
     LEDGER_MONTH_LIMIT,
   )(input, '存档.ledger');
   if (previous !== Math.floor(turn / 3)) invalid('存档.ledger', '缺少当前账期');
+}
+
+const trainingDelta = number(-Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+const trainingTurn = object({
+  turn: int(0, Number.MAX_SAFE_INTEGER),
+  disciples: map(object({ cultivation: trainingDelta, breakthrough: trainingDelta, skills: map(trainingDelta) })),
+});
+
+export function validateTrainingHistory(input: unknown, turn: number) {
+  let previous = Math.max(-1, turn - TRAINING_HISTORY_LIMIT - 1);
+  list(
+    (entry, path) => {
+      trainingTurn(entry, path);
+      const date = record(entry, path).turn as number;
+      if (date <= previous || date >= turn) invalid(path + '.turn', '实绩日期无效');
+      previous = date;
+    },
+    0,
+    TRAINING_HISTORY_LIMIT,
+  )(input, '存档.trainingHistory');
 }
 
 const schema = object({
