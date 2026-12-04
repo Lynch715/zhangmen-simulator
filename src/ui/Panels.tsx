@@ -34,7 +34,6 @@ import {
   upgradeBuilding,
   visit,
 } from '../engine/game';
-import { chooseDecision, decisionActor, decisionBlock, decisionStep } from '../engine/decisions';
 import { preside, startRetreat } from '../engine/leadership';
 import { canDeclareWar, declareWar, demandManual } from '../engine/war';
 import type { LogKind } from '../engine/types';
@@ -55,6 +54,8 @@ import { useGame } from './context';
 import { attrColor } from './format';
 import { Finance, UpgradeReserve } from './Finance';
 import { CreationPanel } from './CreationPanel';
+import { DecisionLetter } from './DecisionLetter';
+import { PageBanner } from './PageBanner';
 
 // ===== 总览 =====
 export function Overview() {
@@ -255,9 +256,9 @@ export function Library() {
   const list = [...g.library].sort((a, b) => skillDef(g, b).grade - skillDef(g, a).grade);
   return (
     <div>
-      <h2 className="title-slip">
+      <PageBanner art="library">
         藏经阁（{g.library.length}/{libraryCap(g)}）
-      </h2>
+      </PageBanner>
       <CreationPanel />
       <TableScroll label="藏经阁秘籍" card>
         <table>
@@ -612,7 +613,7 @@ export function Jianghu() {
   return (
     <div className="grid" style={{ gap: 14 }}>
       <div>
-        <h2 className="title-slip">江湖门派</h2>
+        <PageBanner art="jianghu">江湖门派</PageBanner>
         <TableScroll label="江湖门派" card>
           <table>
             <thead>
@@ -803,7 +804,7 @@ export function Tournament() {
   const ds = alive(g);
   return (
     <div>
-      <h2 className="title-slip">武林大会</h2>
+      <PageBanner art="tournament">武林大会</PageBanner>
       <p className="dim">
         每年{MONTHS[Math.floor(BALANCE.tournamentTurn / 3)]}
         {XUN[BALANCE.tournamentTurn % 3]}于洛阳举行，十六人单败淘汰。本派最多派 2 人（须在山、未闭关、伤势 &lt;
@@ -964,7 +965,7 @@ export function Graveyard() {
   const { g, openDisciple } = useGame();
   return (
     <div>
-      <h2 className="title-slip">英灵殿</h2>
+      <PageBanner art="graveyard">英灵殿</PageBanner>
       <div className="card">
         <TableScroll label="英灵殿名册">
           <table>
@@ -1053,44 +1054,15 @@ export function Wars() {
 }
 
 export function Decisions() {
-  const { g, act } = useGame();
+  const { g } = useGame();
   return (
     <div className="grid">
       <h2 className="title-slip">奇遇与门务</h2>
       {g.decisions.length === 0 && <p className="faint">暂无待决之事。</p>}
       {g.retreat && g.decisions.length > 0 && <p className="dim">掌门闭关中，可过旬或过月等待出关。</p>}
-      {g.decisions.map((p) => {
-        const step = decisionStep(p);
-        const actor = decisionActor(g, p);
-        const rival = p.kind === '外交' ? g.rivals.find((r) => r.id === p.rivalId) : undefined;
-        const why = decisionBlock(g, p);
-        if (!step) return null;
-        return (
-          <div key={p.id} className="card letter">
-            <div className="row">
-              <strong className="gamboge">{step.title}</strong>
-              <span>
-                {p.kind} · {rival?.name ?? actor?.name}
-              </span>
-              <span className="sp" />
-              <span className="dim">余 {Math.max(0, p.expires - g.turn)} 旬</span>
-            </div>
-            <p className="narrative">{step.text}</p>
-            {why && <p className="cinnabar">{why}</p>}
-            <div className="row">
-              {step.options.map((o, i) => (
-                <button
-                  key={o.label}
-                  disabled={!!why || !!g.retreat}
-                  onClick={() => act((g) => chooseDecision(g, p.id, i))}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        );
-      })}
+      {g.decisions.map((p) => (
+        <DecisionLetter key={p.id} decision={p} />
+      ))}
     </div>
   );
 }

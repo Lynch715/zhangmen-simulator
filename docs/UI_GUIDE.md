@@ -72,7 +72,7 @@
 | 印章   | `.seal`                    | 朱砂底、纸色字、方形，1–2 字竖排或 2×2。用于资质（凡品／良材／英才／奇才／天纵）、身份、门派称号、「过一旬」按钮。 |
 | 腰牌   | `.tag`                     | 性格、状态标签。方角细框，`--ink-2` 字。正面性格用苍绿框，负面用赭石框，中性用默认框。                             |
 | 卷宗卡 | `.dossier`                 | 弟子卡片：左侧立绘 96×120 与性格腰牌，右侧文楷姓名、年龄身份、资质印章、两项所长、境界与主修。双线框。             |
-| 信笺   | `.letter`                  | 奇遇、门务、来书。纸色抬升面，题目可竖排在右侧，正文用文楷，选项是底部的一排按钮，每个选项下方用小字写出代价。     |
+| 信笺   | `.letter`                  | 奇遇、门务、来书。左侧是当事人立绘与姓名，右侧起题签、来由与文楷正文。选项下列可见代价或条件。                     |
 | 细算   | `<details class="reckon">` | 折叠公式和明细。摘要行显示结论，展开后显示「基础 18 × 属性 1.27 × …」。                                            |
 | 账簿表 | `table.ledger`             | 只用在经营账本、年鉴、高手榜、培养账房视图。表头用宋体粗体，只有横线，没有竖线和斑马纹，数字右对齐。               |
 | 立绘框 | `.portrait`                | 暖纸底，1 px `--line-strong` 框。尺寸：名单头像 40×50、卷宗 96×120、抽屉 180×225。已故者降饱和，加丧色深框。       |
@@ -121,7 +121,7 @@
 
 ### 7.3 页眉插画
 
-藏经阁、江湖、武林大会、英灵殿四页顶部加一条横幅插画，高 120–160 px，标题压在插画左下。其余页面不加，避免喧宾夺主。
+藏经阁、江湖、武林大会、英灵殿使用 `.page-banner`，横幅高 120–160 px，标题以纸色题签压在插画左下，保持文字对比度。窄屏裁取画面主体。
 
 ### 7.4 弟子页
 
@@ -155,6 +155,48 @@ Use case: game page header banner, no UI. Wide Chinese ink-wash illustration on 
 | `banner-jianghu.webp`    | 远山层叠，一条官道穿过渡口和茶寮，远处有两三个骑者的剪影 |
 | `banner-tournament.webp` | 山顶的石砌擂台，四周旌旗，云海翻涌，台上没有人           |
 | `banner-graveyard.webp`  | 松林中的祠堂和一排石碑，香烟袅袅，有落叶                 |
+
+以下为内置 ImageGen 实际使用的完整提示词。成稿按 1536×384 裁切并压缩为 WebP。
+
+**`banner-library.webp`**
+
+```text
+Use case: game page header banner, no UI. Wide Chinese ink-wash illustration on subtly textured warm paper, charcoal ink and tea-brown tones with sparse muted antique gold, confident large brush shapes, soft mist. Keep the lower-left third quiet and pale for a title overlay. No lettering, seals, interface, symbols or watermark. Wide 4:1.
+
+Scene: the interior of an old mountain sect library. Staggered timber shelves in the middle-right carry stacks of thread-bound books and rolled bamboo slips. An open scroll and a single oil lamp rest on a low desk at right. A pale wash of window light leaves the lower left open. No people and no writing on the books or scrolls.
+
+Composition: a continuous panoramic painted scene for a 1536 by 384 banner. Concentrate the key silhouettes in the central horizontal band and the right two-thirds so the scene survives a shallow header crop. The edges are fully painted to the edge, with no frame or bars. Use restrained sepia, luminous ivory mist and dry charcoal brushwork with a few warm ochre accents.
+```
+
+**`banner-jianghu.webp`**
+
+```text
+Use case: game page header banner, no UI. Wide Chinese ink-wash illustration on subtly textured warm paper, charcoal ink and tea-brown tones with sparse muted antique gold, confident large brush shapes, soft mist. Keep the lower-left third quiet and pale for a title overlay. No lettering, seals, interface, symbols or watermark. Wide 4:1.
+
+Scene: a mountain road reaches a quiet river ferry crossing and a small timber tea shed. Two or three tiny travelers stand where the road bends near the shed on the right. Layered distant ridges, a narrow ferry boat and reeds dissolve into warm pale mist across the left. No words or marks on the shed.
+
+Composition: a continuous panoramic painted scene for a 1536 by 384 banner. Concentrate the key silhouettes in the central horizontal band and the right two-thirds so the scene survives a shallow header crop. The edges are fully painted to the edge, with no frame or bars. Use restrained sepia, luminous ivory mist and dry charcoal brushwork with a few warm ochre accents.
+```
+
+**`banner-tournament.webp`**
+
+```text
+Use case: game page header banner, no UI. Wide Chinese ink-wash illustration on subtly textured warm paper, charcoal ink and tea-brown tones with sparse muted antique gold, confident large brush shapes, soft mist. Keep the lower-left third quiet and pale for a title overlay. No lettering, seals, interface, symbols or watermark. Wide 4:1.
+
+Scene: an empty stone dueling platform on a mountaintop. Place the broad weathered slab, low stone parapet and several plain cloth pennants in the middle-right. Layered peaks float over a pale sea of clouds on the left. No people, weapons, marks or letters on the pennants.
+
+Composition: a continuous panoramic painted scene for a 1536 by 384 banner. Concentrate the key silhouettes in the central horizontal band and the right two-thirds so the scene survives a shallow header crop. The edges are fully painted to the edge, with no frame or bars. Use restrained sepia, luminous ivory mist and dry charcoal brushwork with a few warm ochre accents.
+```
+
+**`banner-graveyard.webp`**
+
+```text
+Use case: game page header banner, no UI. Wide Chinese ink-wash illustration on subtly textured warm paper, charcoal ink and tea-brown tones with sparse muted antique gold, confident large brush shapes, soft mist. Keep the lower-left third quiet and pale for a title overlay. No lettering, seals, interface, symbols or watermark. Wide 4:1.
+
+Scene: an old ancestral hall among pines. Bare weathered stone memorial tablets and a small incense vessel stand on the right, with fine pale smoke drifting through muted gold light. The pine shadows and hall roof draw a horizontal rhythm against open mist. No people and no incised writing on the tablets.
+
+Composition: a continuous panoramic painted scene for a 1536 by 384 banner. Concentrate the key silhouettes in the central horizontal band and the right two-thirds so the scene survives a shallow header crop. The edges are fully painted to the edge, with no frame or bars. Use restrained sepia, luminous ivory mist and dry charcoal brushwork with a few warm ochre accents.
+```
 
 ### 8.3 纸纹
 

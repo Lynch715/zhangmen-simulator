@@ -547,6 +547,44 @@ button.is-selected {
   padding: clamp(12px, 2vw, 24px);
 }
 
+.page-banner {
+  position: relative;
+  display: flex;
+  align-items: end;
+  height: clamp(120px, 15vw, 160px);
+  margin-bottom: 12px;
+  padding: clamp(10px, 1.5vw, 18px);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--paper-sunk);
+}
+
+.page-banner img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 66% center;
+}
+
+.page-banner--library img,
+.page-banner--graveyard img {
+  object-position: 74% 58%;
+}
+
+.page-banner .title-slip {
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 10px;
+  background: var(--paper-raised);
+}
+
+[data-theme='night'] .page-banner img {
+  filter: brightness(0.66) saturate(0.82);
+}
+
 .card {
   min-width: 0;
   background: var(--paper-raised);
@@ -922,6 +960,69 @@ summary {
 .table-scroll.dossier:focus-visible {
   outline: 2px solid var(--gamboge);
   outline-offset: 2px;
+}
+
+.decision-letter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: clamp(12px, 2vw, 20px);
+}
+
+.decision-letter:has(.letter-portrait) {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+.letter-portrait {
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.letter-portrait .portrait {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.letter-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.letter-meta {
+  justify-content: space-between;
+}
+
+.letter-copy h3 {
+  margin: 5px 0;
+  color: var(--ink);
+}
+
+.letter-copy p {
+  margin: 4px 0 0;
+}
+
+.letter-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.letter-choice {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.letter-choice button {
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .disciple-page {
