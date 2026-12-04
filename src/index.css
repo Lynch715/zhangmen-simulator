@@ -212,6 +212,61 @@ input:not([type='checkbox'], [type='radio'], [type='file']) {
   font-size: var(--text-table);
 }
 
+select:not([size], [multiple]) {
+  appearance: none;
+  padding-inline-end: 26px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-2) 50%),
+    linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position:
+    right 13px center,
+    right 8px center;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select:not([size], [multiple]),
+  select:not([size], [multiple])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([size], [multiple]) {
+    padding-inline-end: 9px;
+    background-image: none;
+  }
+
+  select:not([size], [multiple])::picker(select) {
+    max-inline-size: min(26rem, calc(100vw - 24px));
+    max-block-size: min(20rem, 55dvh);
+    overflow: auto;
+    color: var(--ink);
+    background: var(--paper-raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+  }
+
+  select::picker-icon {
+    color: var(--ink-2);
+  }
+
+  select option {
+    padding: 6px 9px;
+    white-space: normal;
+  }
+
+  select option:checked,
+  select option:hover:not(:disabled),
+  select option:focus-visible {
+    color: var(--ink);
+    background: var(--selection);
+  }
+
+  select option:disabled {
+    color: var(--ink-3);
+  }
+}
+
 input::placeholder {
   color: var(--ink-3);
 }
@@ -688,7 +743,6 @@ summary {
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 2px solid var(--line-strong);
   background: var(--paper-raised);
   box-shadow: var(--engraving-shadow);
 }
@@ -706,6 +760,15 @@ summary {
   box-shadow: var(--engraving-shadow);
 }
 
+.dossier,
+.letter,
+.drawer,
+.confirm-dialog {
+  border: 2px solid var(--line-strong);
+}
+
+.dossier,
+.letter,
 .drawer,
 .confirm-dialog,
 .start-form {
@@ -713,8 +776,13 @@ summary {
   outline-offset: -6px;
 }
 
-.confirm-dialog {
-  border: 2px solid var(--line-strong);
+.table-scroll.dossier {
+  padding: 5px;
+}
+
+.table-scroll.dossier:focus-visible {
+  outline: 2px solid var(--gamboge);
+  outline-offset: 2px;
 }
 
 .confirm-dialog::backdrop {
@@ -775,8 +843,10 @@ summary {
 .save-panel {
   position: absolute;
   z-index: 2;
-  inset: calc(100% + 8px) 0 auto auto;
+  inset: calc(100% + 8px) auto auto 0;
   width: min(340px, calc(100vw - 24px));
+  max-height: min(70dvh, 480px);
+  overflow: auto;
   box-shadow: var(--engraving-shadow);
 }
 
@@ -998,20 +1068,16 @@ summary {
 @media (max-width: 760px) {
   .top {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'sect save'
-      'resources resources'
-      'actions actions';
+      'sect'
+      'resources'
+      'actions';
     gap: 8px 12px;
   }
 
   .sect-heading {
     grid-area: sect;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 8px;
   }
 
   .top-resources {
@@ -1082,17 +1148,6 @@ summary {
   .start-form {
     width: 100%;
   }
-
-  .save-menu {
-    grid-area: save;
-  }
-
-  .save-panel {
-    position: fixed;
-    inset: 12px 12px auto auto;
-    max-height: calc(100dvh - 24px);
-    overflow: auto;
-  }
 }
 
 @media (max-width: 580px) {
@@ -1116,10 +1171,6 @@ summary {
   select,
   input:not([type='checkbox'], [type='radio'], [type='file']) {
     font-size: 1rem;
-  }
-
-  .drawer {
-    border-inline: 0;
   }
 }
 

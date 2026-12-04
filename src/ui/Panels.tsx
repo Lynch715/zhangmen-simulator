@@ -1066,7 +1066,7 @@ export function Decisions() {
         const why = decisionBlock(g, p);
         if (!step) return null;
         return (
-          <div key={p.id} className="card">
+          <div key={p.id} className="card letter">
             <div className="row">
               <strong className="gamboge">{step.title}</strong>
               <span>

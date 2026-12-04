@@ -71,11 +71,18 @@ export default function App() {
   const [g, setG] = useState<GameState | null>(initial.game);
   const [tab, setTab] = useState<Tab>('总览');
   const [drawer, setDrawer] = useState<string | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmation, ask] = useState<Confirmation | null>(null);
   const timer = useRef<number>(0);
   const main = useRef<HTMLElement>(null);
   const activeTab = useRef<HTMLButtonElement>(null);
+  const saveTrigger = useRef<HTMLButtonElement>(null);
+
+  const closeSave = () => {
+    setSaveOpen(false);
+    saveTrigger.current?.focus();
+  };
 
   useEffect(() => {
     main.current?.scrollTo(0, 0);
@@ -123,11 +130,18 @@ export default function App() {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (confirmation) return;
+      if (confirmation || e.defaultPrevented) return;
       if (e.key === 'Escape') {
-        setDrawer(null);
+        if (CSS.supports('selector(select:open)') && document.querySelector('select:open')) return;
+        if (saveOpen) {
+          e.preventDefault();
+          closeSave();
+        } else {
+          setDrawer(null);
+        }
         return;
       }
+      if (saveOpen) return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       const target = e.target;
       if (target instanceof Element && target.closest('input, select, textarea, [contenteditable="true"]')) return;
@@ -171,7 +185,17 @@ export default function App() {
         <header className="top">
           <div className="sect-heading">
             <h1 className="title">{g.sectName}</h1>
-            <span className="tag gamboge">{sectTitle(g.fame)}</span>
+            <div className="row">
+              <SaveMenu
+                g={g}
+                onLoad={openSave}
+                open={saveOpen}
+                trigger={saveTrigger}
+                onToggle={() => (saveOpen ? closeSave() : setSaveOpen(true))}
+                onClose={closeSave}
+              />
+              <span className="tag gamboge">{sectTitle(g.fame)}</span>
+            </div>
           </div>
           <div className="top-resources" role="group" aria-label="时节与门派资源">
             <span className="stat time-stat">
@@ -233,7 +257,6 @@ export default function App() {
               过季时遇事暂停
             </label>
           </div>
-          <SaveMenu g={g} onLoad={openSave} />
         </header>
         <div className="body">
           <nav className="nav" aria-label="门派事务">
@@ -284,29 +307,45 @@ export default function App() {
   );
 }
 
-function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void }) {
+function SaveMenu({
+  g,
+  onLoad,
+  open,
+  trigger,
+  onToggle,
+  onClose,
+}: {
+  g: GameState;
+  onLoad: (g: GameState) => void;
+  open: boolean;
+  trigger: React.RefObject<HTMLButtonElement | null>;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
   const { ask } = useGame();
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const saves = listSaves();
   const file = useRef<HTMLInputElement>(null);
   return (
     <div className="save-menu">
       <button
+        ref={trigger}
+        className="small"
         aria-expanded={open}
+        aria-controls={open ? 'save-panel' : undefined}
         onClick={() => {
           setError('');
-          setOpen(!open);
+          onToggle();
         }}
       >
         存档
       </button>
       {open && (
-        <section className="card save-panel" aria-label="存档">
+        <section id="save-panel" className="card save-panel" aria-label="存档">
           <div className="row">
             <h3>存档</h3>
             <span className="sp" />
-            <button className="small quiet" onClick={() => setOpen(false)}>
+            <button className="small quiet" onClick={onClose}>
               关闭
             </button>
           </div>
@@ -320,7 +359,7 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
                 aria-label={`存入档 ${s}`}
                 onClick={() => {
                   saveGame(g, s);
-                  setOpen(false);
+                  onClose();
                 }}
               >
                 存
@@ -334,7 +373,7 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
                     const x = loadGame(s);
                     if (!x) throw new Error('存档损坏或版本不受支持');
                     onLoad(x);
-                    setOpen(false);
+                    onClose();
                   } catch (error) {
                     setError(`无法读取存档：${(error as Error).message}`);
                   }
@@ -373,7 +412,7 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
                     const loaded = migrateSave(JSON.parse(await f.text()));
                     if (!loaded) throw new Error('存档版本或格式不受支持');
                     onLoad(loaded);
-                    setOpen(false);
+                    onClose();
                   } catch (error) {
                     setError(`无法导入存档：${(error as Error).message}`);
                   }

@@ -94,7 +94,7 @@ export function Disciples() {
         <TrainingPanel members={ds} />
       ) : (
         <>
-          <TableScroll label="弟子名册" card>
+          <TableScroll label="弟子名册" card className="dossier">
             <table>
               <thead>
                 <tr>

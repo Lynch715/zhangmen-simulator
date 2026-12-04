@@ -54,9 +54,24 @@ export function Num({ v, c }: { v: number; c?: (v: number) => string }) {
   return <span style={{ color: c ? c(v) : undefined }}>{Math.round(v)}</span>;
 }
 
-export function TableScroll({ label, children, card = false }: { label: string; children: ReactNode; card?: boolean }) {
+export function TableScroll({
+  label,
+  children,
+  card = false,
+  className = '',
+}: {
+  label: string;
+  children: ReactNode;
+  card?: boolean;
+  className?: string;
+}) {
   return (
-    <div className={card ? 'card table-scroll' : 'table-scroll'} role="region" aria-label={label} tabIndex={0}>
+    <div
+      className={`table-scroll${card ? ' card' : ''}${className ? ' ' + className : ''}`}
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+    >
       {children}
     </div>
   );

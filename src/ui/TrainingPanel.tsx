@@ -119,7 +119,7 @@ export function TrainingPanel({ members }: { members: Disciple[] }) {
             : '按当前差事估算下旬增量，修为增长未扣冲关消耗。点击表头排序，改派后即时重算。'}
         </p>
       </div>
-      <TableScroll label="弟子培养数据" card>
+      <TableScroll label="弟子培养数据" card className="dossier">
         <table className="training-table">
           <thead>
             <tr>
