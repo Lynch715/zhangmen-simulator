@@ -49,7 +49,7 @@ import {
   sectRanking,
   sectTitle,
 } from '../engine/world';
-import { Bar, Realm, TableScroll } from './common';
+import { Bar, Realm, Reckon, TableScroll } from './common';
 import { useGame } from './context';
 import { attrColor } from './format';
 import { Finance, UpgradeReserve } from './Finance';
@@ -319,7 +319,7 @@ export function Library() {
                   <td>{can}</td>
                   <td>
                     <button
-                      className="small danger"
+                      className="small quiet"
                       onClick={() =>
                         ask({
                           label: '转卖',
@@ -338,9 +338,9 @@ export function Library() {
           </tbody>
         </table>
       </TableScroll>
-      <p className="faint">
-        研习进度/旬 = 10 × 悟性/50 × 性格 × (1+藏经阁×8%) × (1+传功) × 状态 ÷ 难度 ÷ (1+当前层数×15%)，满 100 进一层。
-      </p>
+      <Reckon summary="研习进度 · 每满 100 升一层">
+        研习进度/旬 = 10 × 悟性/50 × 性格 × (1+藏经阁×8%) × (1+传功) × 状态 ÷ 难度 ÷ (1+当前层数×15%)。
+      </Reckon>
     </div>
   );
 }
