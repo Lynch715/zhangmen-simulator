@@ -54,6 +54,7 @@ export function portraitSpec(d: Disciple, alignment?: Alignment) {
     ashen: d.injury >= 70,
     deceased: !d.alive,
     broadShoulders: d.gender === '男',
+    sternBrow: d.gender === '男' && d.traits.includes('阴狠'),
     browInk: d.attrs.bili >= 65 || d.traits.includes('豪爽') ? 0.96 : 0.78,
     eyeInk: d.traits.includes('阴狠') ? 0.98 : d.attrs.shenfa >= 65 || d.attrs.wuxing >= 65 ? 0.87 : 0.93,
   } as const;

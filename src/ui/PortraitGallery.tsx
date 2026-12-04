@@ -94,13 +94,13 @@ const genderExamples = (['男', '女'] as const).map((gender) => ({
   gender,
   age: 23,
 }));
+const expressionExamples = [...genderExamples, { ...genderExamples[0], name: '阴狠男像', traits: ['阴狠'] }];
 
 export function PortraitGallery() {
   const [seed, setSeed] = useState(readSeed);
   const samples = specimens(seed);
   const avatars = [
-    ...genderExamples,
-    ageExamples[1],
+    ...expressionExamples,
     ageExamples[2],
     samples.find(({ d }) => d.injury >= 70)!.d,
     samples.find(({ d }) => !d.alive)!.d,
@@ -151,10 +151,12 @@ export function PortraitGallery() {
             男女对照
           </h2>
           <div className="portrait-comparison-row">
-            {genderExamples.map((d) => (
-              <figure key={d.gender}>
+            {expressionExamples.map((d) => (
+              <figure key={d.name}>
                 <Portrait disciple={d} size="drawer" alignment="正" />
-                <figcaption className="meta dim">{d.gender} · 23 岁</figcaption>
+                <figcaption className="meta dim">
+                  {d.gender} · {d.traits.includes('阴狠') ? '阴狠' : '23 岁'}
+                </figcaption>
               </figure>
             ))}
           </div>

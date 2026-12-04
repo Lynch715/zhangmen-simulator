@@ -390,7 +390,16 @@ const schema = object({
       256,
     ),
     BROWS: list(object({ ...portraitOutline, gender: optional(portraitGender), aged: optional(portraitPath) }), 1, 256),
-    EYES: list(object({ ...portraitOutline, gender: optional(portraitGender), lower: optional(portraitPath) }), 1, 256),
+    EYES: list(
+      object({
+        ...portraitOutline,
+        gender: optional(portraitGender),
+        lower: optional(portraitPath),
+        aperture: optional(portraitPath),
+      }),
+      1,
+      256,
+    ),
     NOSES: list(object(portraitOutline), 1, 256),
     MOUTHS: list(
       object({ ...portraitOutline, gender: optional(portraitGender), lower: optional(portraitPath) }),
