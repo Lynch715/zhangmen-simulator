@@ -845,9 +845,50 @@ summary {
   box-shadow: var(--engraving-shadow);
 }
 
-.drawer-heading {
-  padding-bottom: 10px;
+.drawer-profile {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
+}
+
+.drawer-profile .portrait {
+  display: block;
+}
+
+.drawer-profile-body {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawer-profile-body > button {
+  justify-self: end;
+}
+
+.drawer-profile-body h2 {
+  margin: 0;
+}
+
+.disciple-biography {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.disciple-biography li {
+  padding: 6px 10px;
+  border-inline-start: 1px solid var(--line-strong);
+  overflow-wrap: anywhere;
+}
+
+.disciple-biography li + li {
+  border-top: 1px solid var(--line);
 }
 
 .confirm-dialog {
@@ -881,6 +922,152 @@ summary {
 .table-scroll.dossier:focus-visible {
   outline: 2px solid var(--gamboge);
   outline-offset: 2px;
+}
+
+.disciple-page {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.disciple-batch,
+.disciple-filters,
+.dossier-sort {
+  gap: 4px;
+}
+
+.dossier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.disciple-dossier {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  background: var(--paper-raised);
+}
+
+.dossier-subject {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dossier-subject > .portrait {
+  display: block;
+}
+
+.dossier-record {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.dossier-record h3 {
+  margin: 0;
+}
+
+.dossier-record .disciple-name {
+  max-width: 100%;
+  padding-inline: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.dossier-badges,
+.disciple-traits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.aptitude-seal {
+  inline-size: 2.35em;
+  max-inline-size: 100%;
+  padding: 2px;
+  font-size: var(--text-meta);
+  line-height: 1.12;
+}
+
+.disciple-traits .tag {
+  max-width: 100%;
+  padding-inline: 3px;
+  white-space: normal;
+}
+
+.disciple-traits .trait-tag-benefit {
+  border-color: var(--malachite);
+  color: var(--malachite);
+}
+
+.disciple-traits .trait-tag-cost {
+  border-color: var(--ochre);
+  color: var(--ochre);
+}
+
+.dossier-attributes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px 4px;
+  margin: 0;
+  font-size: var(--text-meta);
+}
+
+.dossier-attributes > div,
+.dossier-attributes dd {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 2px;
+}
+
+.dossier-attributes dt {
+  color: var(--ink-2);
+}
+
+.dossier-attributes dd {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  margin: 0;
+}
+
+.dossier-attributes .bar {
+  height: 4px;
+}
+
+.dossier-task {
+  grid-column: 1 / -1;
+  font-size: var(--text-meta);
+}
+
+.dossier-task .task-selects {
+  flex-wrap: nowrap;
+}
+
+.dossier-task select {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dossier-task select:first-child:not(:only-child) {
+  flex: 0 0 4.5rem;
+}
+
+@media (pointer: fine) {
+  .dossier-task select {
+    min-height: 32px;
+  }
 }
 
 .confirm-dialog::backdrop {
@@ -1298,6 +1485,14 @@ table .reckon-body {
 }
 
 @media (max-width: 580px) {
+  .dossier-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dossier-attributes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .g2,
   .g3 {
     grid-template-columns: minmax(0, 1fr);

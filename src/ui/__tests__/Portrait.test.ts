@@ -48,16 +48,20 @@ it('同一男像仅在阴狠时压眉，眼裂裁住瞳孔后再描上眼睑', (
 it('四十至五十九岁只加法令纹，六十岁起出现眼袋与两道抬头纹', () => {
   const d = newGame('青云门', '掌门', '正', 37).disciples[0];
   const smileLine = 'M71 103Q68 110 72 116';
+  const shortSmileLine = 'M71 103Q69.5 106.5 69.75 109.75';
   const eyeBag = 'M72 96Q67 98 61 96';
   const forehead = ['M68 70Q80 68 92 70', 'M71 74Q80 72.5 89 74'];
-  expect(render({ ...d, age: 39 })).not.toContain(smileLine);
+  expect(render({ ...d, age: 39 })).not.toContain(shortSmileLine);
   for (const age of [40, 59]) {
     const markup = render({ ...d, age });
-    expect(markup).toContain(smileLine);
+    expect(markup).toMatch(new RegExp(`d="${shortSmileLine}"[^>]*opacity="0.35"`));
+    expect(markup).not.toContain(smileLine);
     expect(markup).not.toContain(eyeBag);
     for (const line of forehead) expect(markup).not.toContain(line);
   }
   const senior = render({ ...d, age: 60 });
+  expect(senior).toContain(smileLine);
+  expect(senior).not.toContain(shortSmileLine);
   expect(senior).toContain(eyeBag);
   for (const line of forehead) expect(senior.split(line)).toHaveLength(2);
 });

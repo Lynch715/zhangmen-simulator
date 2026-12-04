@@ -5,6 +5,7 @@ import { skillDef } from '../engine/skillCatalog';
 import { forecastTraining, trainingContext } from '../engine/training';
 import { TRAINING_HISTORY_LIMIT, type TrainingTurn } from '../engine/trainingHistory';
 import type { Disciple } from '../engine/types';
+import { alive } from '../engine/world';
 import { Bar, Realm, TableScroll } from './common';
 import { useGame, useSort } from './context';
 import { signed } from './format';
@@ -71,7 +72,7 @@ function ActualTraining({
 export function TrainingPanel({ members }: { members: Disciple[] }) {
   const { g, openDisciple } = useGame();
   const [actual, setActual] = useState(false);
-  const context = trainingContext(members);
+  const context = trainingContext(alive(g));
   const rows = members.map((d) => ({
     d,
     ...forecastTraining(g, d, context),

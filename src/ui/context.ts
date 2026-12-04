@@ -21,6 +21,11 @@ export const useGame = () => useContext(GameCtx);
 export function useSort<T>(rows: T[], keys: Record<string, (t: T) => number | string>, init: string) {
   const [k, setK] = useState(init);
   const [asc, setAsc] = useState(false);
+  const selectKey = (id: string) => {
+    setK(id);
+    setAsc(false);
+  };
+  const flipDirection = () => setAsc((value) => !value);
   const f = keys[k];
   const sorted = f
     ? [...rows].sort((a, b) => {
@@ -42,16 +47,13 @@ export function useSort<T>(rows: T[], keys: Record<string, (t: T) => number | st
         {
           className: 'quiet inline-action',
           onClick: () => {
-            if (k === id) setAsc(!asc);
-            else {
-              setK(id);
-              setAsc(false);
-            }
+            if (k === id) flipDirection();
+            else selectKey(id);
           },
         },
         children,
         k === id ? (asc ? ' ↑' : ' ↓') : '',
       ),
     );
-  return { sorted, header };
+  return { sorted, header, sortKey: k, asc, selectKey, flipDirection };
 }

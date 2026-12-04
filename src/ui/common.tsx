@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { APTITUDES, REALMS } from '../data/core';
-import { aptitude } from '../engine/disciple';
+import { aptitude, aptitudeScore } from '../engine/disciple';
 import type { Attrs } from '../engine/types';
 import type { Confirmation } from './context';
 
@@ -23,8 +23,15 @@ export function Bar({
   );
 }
 
-export function AptTag({ attrs }: { attrs: Attrs }) {
+export function AptTag({ attrs, seal = false }: { attrs: Attrs; seal?: boolean }) {
   const a = aptitude(attrs);
+  if (seal) {
+    return (
+      <span className="seal aptitude-seal" title={`资质 ${a.name}（${aptitudeScore(attrs)}）`}>
+        {a.name}
+      </span>
+    );
+  }
   const color = /^var\(--(?:ink-3|malachite|azurite|indigo-ink|gamboge|ochre|cinnabar)\)$/.test(a.color)
     ? a.color
     : ['var(--ink-3)', 'var(--malachite)', 'var(--azurite)', 'var(--indigo-ink)', 'var(--ochre)'][

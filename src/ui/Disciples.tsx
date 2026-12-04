@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ATTR_KEYS, ATTR_NAMES, RANKS, REALMS } from '../data/core';
+import { ATTR_KEYS, ATTR_NAMES, RANKS, REALMS, TASKS } from '../data/core';
 import { ITEM_MAP } from '../data/items';
 import { GRADE_NAMES } from '../data/skills';
 import { skillDef } from '../engine/skillCatalog';
-import { TRAIT_MAP } from '../data/traits';
 import {
   aptitudeScore,
   breakthroughDetails,
@@ -17,22 +16,58 @@ import { dismiss, setRank, toggleEntrant } from '../engine/game';
 import { assignMaster, displayedRelation } from '../engine/relations';
 import { applyItem } from '../engine/turn';
 import type { Disciple, GameState, Rank, TaskKind } from '../engine/types';
-import { alive, capacity } from '../engine/world';
+import { alive, capacity, playerAlign } from '../engine/world';
 import { AptTag, Bar, Realm, Reckon, TableScroll } from './common';
 import { useGame, useSort } from './context';
+import { DiscipleDossier, TraitTags } from './DiscipleDossier';
 import { attrColor, goodColor, signed, warnColor } from './format';
+import { Portrait } from './Portrait';
 import { TaskCell } from './TaskCell';
 import { TrainingPanel } from './TrainingPanel';
 
 const find = (g: GameState, id: string) => g.disciples.find((d) => d.id === id)!;
 const percent = (value: number) => Math.round(value * 1000) / 10;
+const VIEW_KEY = 'zhangmen-disciple-view';
+type DiscipleView = 'dossier' | 'ledger';
+
+function readView(): DiscipleView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'ledger' ? 'ledger' : 'dossier';
+  } catch {
+    return 'dossier';
+  }
+}
+
+const SORT_LABELS = {
+  rank: '身份',
+  realm: '境界／修为',
+  apt: '资质',
+  power: '战力',
+  age: '年龄',
+  name: '姓名',
+  ...ATTR_NAMES,
+  stamina: '体力',
+  injury: '伤势',
+  mood: '心情',
+  loyalty: '忠诚',
+};
 
 export function Disciples() {
   const { g, act, openDisciple } = useGame();
   const ds = alive(g);
+  const [view, setView] = useState(readView);
   const [training, setTraining] = useState(true);
-  const { sorted, header } = useSort(
-    ds,
+  const [rankFilter, setRankFilter] = useState('');
+  const [realmFilter, setRealmFilter] = useState('');
+  const [taskFilter, setTaskFilter] = useState('');
+  const members = ds.filter(
+    (d) =>
+      (!rankFilter || d.rank === rankFilter) &&
+      (realmFilter === '' || d.realm === Number(realmFilter)) &&
+      (!taskFilter || (d.expedition ? '历练' : d.task.kind) === taskFilter),
+  );
+  const { sorted, header, sortKey, asc, selectKey, flipDirection } = useSort(
+    members,
     {
       rank: (d) => -RANKS[d.rank].order,
       realm: (d) => d.realm * 1e6 + d.cultivation,
@@ -48,24 +83,107 @@ export function Disciples() {
     },
     'rank',
   );
+  const selectView = (next: DiscipleView) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // 存储受限时在当前页面保留选择。
+    }
+  };
   const all = (k: TaskKind) =>
     act((g) => {
       for (const d of alive(g)) if (!d.expedition && d.rank !== '掌门') d.task = { kind: k };
       return `全员${k}`;
     });
   return (
-    <div>
-      <div className="row">
+    <div className="disciple-page">
+      <div className="row disciple-toolbar">
         <h2 className="title-slip">
-          {training ? '弟子培养' : '弟子名册'}（{ds.length}/{capacity(g)}）
+          {view === 'dossier' ? '弟子卷宗' : '弟子账房'}（{ds.length}/{capacity(g)}）
         </h2>
         <div className="row" role="group" aria-label="弟子视图">
+          {(['dossier', 'ledger'] as const).map((next) => (
+            <button
+              key={next}
+              className={view === next ? 'small is-selected' : 'small'}
+              aria-pressed={view === next}
+              onClick={() => selectView(next)}
+            >
+              {next === 'dossier' ? '卷宗' : '账房'}
+            </button>
+          ))}
+        </div>
+        <span className="sp" />
+        <div className="row disciple-batch" role="group" aria-label="批量分派">
+          {(['修炼', '休养', '农耕', '经营'] as TaskKind[]).map((k) => (
+            <button key={k} className="small" onClick={() => all(k)}>
+              全员{k}
+            </button>
+          ))}
+          <button
+            className="small"
+            onClick={() =>
+              act((g) => {
+                let n = 0;
+                for (const d of alive(g))
+                  if (!d.expedition && (d.injury >= 40 || d.stamina < 25)) {
+                    d.task = { kind: '休养' };
+                    n++;
+                  }
+                return `${n}人改为休养`;
+              })
+            }
+          >
+            伤者休养
+          </button>
+        </div>
+      </div>
+      <div className="row disciple-filters" role="group" aria-label="筛选与排序">
+        <select aria-label="按身份筛选" value={rankFilter} onChange={(e) => setRankFilter(e.target.value)}>
+          <option value="">所有身份</option>
+          {Object.keys(RANKS).map((rank) => (
+            <option key={rank}>{rank}</option>
+          ))}
+        </select>
+        <select aria-label="按境界筛选" value={realmFilter} onChange={(e) => setRealmFilter(e.target.value)}>
+          <option value="">所有境界</option>
+          {REALMS.map(({ name }, i) => (
+            <option key={i} value={i}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="按差事筛选" value={taskFilter} onChange={(e) => setTaskFilter(e.target.value)}>
+          <option value="">所有差事</option>
+          {Object.keys(TASKS).map((kind) => (
+            <option key={kind}>{kind}</option>
+          ))}
+        </select>
+        {view === 'dossier' && (
+          <div className="row dossier-sort">
+            <select aria-label="卷宗排序" value={sortKey} onChange={(e) => selectKey(e.target.value)}>
+              {Object.entries(SORT_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}排序
+                </option>
+              ))}
+            </select>
+            <button className="small" onClick={flipDirection} aria-label={`排序方向：${asc ? '升序' : '降序'}`}>
+              {asc ? '升序' : '降序'}
+            </button>
+          </div>
+        )}
+        {members.length !== ds.length && <span className="dim meta">筛得 {members.length} 人</span>}
+      </div>
+      {view === 'ledger' && (
+        <div className="row ledger-views" role="group" aria-label="账房视图">
           <button
             className={training ? 'small is-selected' : 'small'}
             aria-pressed={training}
             onClick={() => setTraining(true)}
           >
-            培养面板
+            培养数据
           </button>
           <button
             className={training ? 'small' : 'small is-selected'}
@@ -75,32 +193,17 @@ export function Disciples() {
             属性名册
           </button>
         </div>
-        <span className="sp" />
-        <span className="dim">批量：</span>
-        {(['修炼', '休养', '农耕', '经营'] as TaskKind[]).map((k) => (
-          <button key={k} className="small" onClick={() => all(k)}>
-            全员{k}
-          </button>
-        ))}
-        <button
-          className="small"
-          onClick={() =>
-            act((g) => {
-              let n = 0;
-              for (const d of alive(g))
-                if (!d.expedition && (d.injury >= 40 || d.stamina < 25)) {
-                  d.task = { kind: '休养' };
-                  n++;
-                }
-              return `${n}人改为休养`;
-            })
-          }
-        >
-          伤者休养
-        </button>
-      </div>
-      {training ? (
-        <TrainingPanel members={ds} />
+      )}
+      {!members.length ? (
+        <p className="notice">{ds.length ? '当前筛选无匹配弟子。' : '门下暂无弟子。'}</p>
+      ) : view === 'dossier' ? (
+        <section className="dossier-grid" aria-label="弟子卷宗">
+          {sorted.map((d) => (
+            <DiscipleDossier key={d.id} d={d} alignment={playerAlign(g)} />
+          ))}
+        </section>
+      ) : training ? (
+        <TrainingPanel members={members} />
       ) : (
         <>
           <TableScroll label="弟子名册" card className="dossier">
@@ -206,27 +309,25 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
   const dead = !d.alive;
   return (
     <aside className="drawer" aria-label={`${d.name}详情`}>
-      <div className="row drawer-heading">
-        <h2 className="title-slip">{d.name}</h2>
-        <span className="dim">
-          {d.gender} · {d.age}岁 · 寿元{d.lifespan}
-        </span>
-        <span className="sp" />
-        <button ref={closeButton} className="quiet" onClick={onClose}>
-          关闭
-        </button>
-      </div>
-      <div className="row" style={{ margin: '6px 0' }}>
-        <span className="gamboge">{d.rank}</span>
-        <Realm r={d.realm} />
-        <AptTag attrs={d.attrs} />
-        {d.traits.map((t) => (
-          <span key={t} className="tag" title={TRAIT_MAP[t].desc}>
-            {t}
-          </span>
-        ))}
-        {dead && <span className="cinnabar">已故/离派</span>}
-      </div>
+      <header className="drawer-profile">
+        <Portrait disciple={d} size="drawer" alignment={playerAlign(g)} />
+        <div className="drawer-profile-body">
+          <button ref={closeButton} className="quiet" onClick={onClose}>
+            关闭
+          </button>
+          <h2 className="title-slip">{d.name}</h2>
+          <div className="dim">
+            {d.gender} · {d.age} 岁 · 寿元 {d.lifespan}
+          </div>
+          <div className="row">
+            <span className="gamboge">{d.rank}</span>
+            <Realm r={d.realm} />
+            <AptTag attrs={d.attrs} seal />
+          </div>
+          <TraitTags traits={d.traits} />
+          {dead && <span className="cinnabar">已故/离派</span>}
+        </div>
+      </header>
       <div className="kv">
         <span>修为</span>
         <span>
@@ -447,14 +548,22 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
           ))}
         {!g.relations.some((r) => r.a === id || r.b === id) && <span className="faint">暂无关系</span>}
       </div>
-      <h3>生平</h3>
-      <div className="log narrative">
-        {d.history.map((h, i) => (
-          <div key={i} className="e dim">
-            {h}
-          </div>
-        ))}
-      </div>
+      <h3>列传</h3>
+      {d.history.length > 0 ? (
+        <ol className="disciple-biography" aria-label="弟子列传">
+          {[...d.history].reverse().map((entry, i) => {
+            const dated = /^(天元(?:元|\d+)年\S+旬) (.+)$/s.exec(entry);
+            return (
+              <li key={i}>
+                {dated && <span className="meta dim">{dated[1]}</span>}
+                <div className="narrative">{dated ? dated[2] : entry}</div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="dim">尚无列传记载。</p>
+      )}
     </aside>
   );
 }

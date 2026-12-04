@@ -118,7 +118,11 @@ export function Portrait({
               ) : (
                 line(p.senior ? (p.brows.aged ?? p.brows.d) : p.brows.d, 1.5, p.browInk, brow)
               )}
-              {!small && p.lines && line('M71 103Q68 110 72 116', 0.8, 0.5)}
+              {!small &&
+                p.lines &&
+                (p.senior
+                  ? line('M71 103Q68 110 72 116', 0.8, 0.5)
+                  : line('M71 103Q69.5 106.5 69.75 109.75', 0.8, 0.35))}
               {!small && p.senior && (
                 <>
                   {line('M72 96Q67 98 61 96', 0.8, 0.55)}
