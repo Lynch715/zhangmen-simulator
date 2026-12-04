@@ -3,9 +3,8 @@ import { TRAIT_MAP } from '../data/traits';
 import { mainNeigong } from '../engine/disciple';
 import { skillDef } from '../engine/skillCatalog';
 import type { Alignment, Disciple } from '../engine/types';
-import { AptTag, Bar, Realm } from './common';
+import { AptTag, Realm } from './common';
 import { useGame } from './context';
-import { attrColor } from './format';
 import { Portrait } from './Portrait';
 import { TaskCell } from './TaskCell';
 
@@ -35,6 +34,10 @@ export function DiscipleDossier({ d, alignment }: { d: Disciple; alignment: Alig
   const { g, openDisciple } = useGame();
   const main = mainNeigong(d);
   const skill = main && skillDef(g, main.id)?.name;
+  const strengths = [...ATTR_KEYS]
+    .sort((a, b) => d.attrs[b] - d.attrs[a])
+    .slice(0, 2)
+    .map((key) => ATTR_NAMES[key]);
   return (
     <article className="dossier disciple-dossier">
       <div className="dossier-subject">
@@ -62,19 +65,10 @@ export function DiscipleDossier({ d, alignment }: { d: Disciple; alignment: Alig
         </div>
         <div className="dossier-skill meta dim">{skill ? `主修 ${skill}` : '未定主修'}</div>
 
-        <dl className="dossier-attributes" aria-label="先天属性">
-          {ATTR_KEYS.map((key) => (
-            <div key={key}>
-              <dt aria-label={ATTR_NAMES[key]} title={ATTR_NAMES[key]}>
-                {ATTR_NAMES[key].slice(0, 1)}
-              </dt>
-              <dd className="digits" style={{ color: attrColor(d.attrs[key]) }}>
-                <Bar v={d.attrs[key]} color={attrColor(d.attrs[key])} />
-                {d.attrs[key]}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="dossier-strengths meta">
+          <span>长于{strengths[0]}、</span>
+          <span>{strengths[1]}</span>
+        </div>
       </div>
       <div className="dossier-task">
         <TaskCell d={d} />

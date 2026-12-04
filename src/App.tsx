@@ -204,7 +204,9 @@ export default function App() {
         <header className="top">
           <div className="sect-heading">
             <div className="sect-name">
-              <h1 className="title">{g.sectName}</h1>
+              <h1 className="title" title={g.sectName}>
+                {g.sectName}
+              </h1>
               <span className="seal sect-seal">{sectTitle(g.fame)}</span>
             </div>
             <SaveMenu

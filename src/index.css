@@ -1015,33 +1015,12 @@ summary {
   color: var(--ochre);
 }
 
-.dossier-attributes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px 4px;
-  margin: 0;
-  font-size: var(--text-meta);
+.dossier-strengths {
+  color: var(--gamboge);
 }
 
-.dossier-attributes > div,
-.dossier-attributes dd {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: 2px;
-}
-
-.dossier-attributes dt {
-  color: var(--ink-2);
-}
-
-.dossier-attributes dd {
-  grid-template-columns: minmax(0, 1fr) max-content;
-  margin: 0;
-}
-
-.dossier-attributes .bar {
-  height: 4px;
+.dossier-strengths span {
+  white-space: nowrap;
 }
 
 .dossier-task {
@@ -1056,6 +1035,7 @@ summary {
 .dossier-task select {
   flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1374,7 +1354,64 @@ table .reckon-body {
   font-size: var(--text-meta);
 }
 
-@media (max-width: 1080px) {
+@media (min-width: 1024px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1.25fr) max-content;
+    column-gap: clamp(10px, 1vw, 16px);
+    padding-block: 8px;
+  }
+
+  .sect-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sect-heading .save-menu {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .sect-name {
+    gap: 6px;
+  }
+
+  .top .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(1.25rem, 2.1vw, 1.75rem);
+  }
+
+  .sect-seal {
+    inline-size: 2.25rem;
+    font-size: var(--text-table);
+  }
+
+  .time-slip {
+    padding-inline: 8px;
+  }
+
+  .top-resources {
+    column-gap: clamp(5px, 0.66vw, 12px);
+  }
+
+  .turn-controls {
+    display: flex;
+  }
+
+  .turn-controls > button:not(.advance-seal) {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+
+  .turn-controls .season-setting {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1023.98px) {
   .top {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -1487,10 +1524,6 @@ table .reckon-body {
 @media (max-width: 580px) {
   .dossier-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dossier-attributes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .g2,
