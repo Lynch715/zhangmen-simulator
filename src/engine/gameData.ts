@@ -1,6 +1,7 @@
 import * as core from '../data/core';
 import * as items from '../data/items';
 import * as names from '../data/names';
+import * as portraits from '../data/portraits';
 import * as quests from '../data/quests';
 import * as skills from '../data/skills';
 import * as traits from '../data/traits';
@@ -29,6 +30,18 @@ export const DATA_TABLES = {
     MALE_CHARS: names.MALE_CHARS,
     FEMALE_CHARS: names.FEMALE_CHARS,
     ENEMIES: names.ENEMIES,
+  },
+  portraits: {
+    FACES: portraits.FACES,
+    BROWS: portraits.BROWS,
+    EYES: portraits.EYES,
+    NOSES: portraits.NOSES,
+    MOUTHS: portraits.MOUTHS,
+    HAIR: portraits.HAIR,
+    HEADWEAR: portraits.HEADWEAR,
+    BEARDS: portraits.BEARDS,
+    COLLARS: portraits.COLLARS,
+    CLOTHS: portraits.CLOTHS,
   },
   quests: { QUESTS: quests.QUESTS, SECT_EVENTS: quests.SECT_EVENTS },
   skills: { SKILLS: skills.SKILLS, GRADE_NAMES: skills.GRADE_NAMES, GRADE_PRICE: skills.GRADE_PRICE },

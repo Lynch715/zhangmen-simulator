@@ -91,6 +91,16 @@ const realm = int(0, 6);
 const amount = int(0, 1000000);
 const align = oneOf(['正', '中', '邪']);
 const skillType = oneOf(['内功', '拳掌', '剑法', '刀法', '棍法', '腿法', '指法', '轻功', '暗器']);
+const portraitPath: Check = (value, path) => {
+  if (
+    typeof value !== 'string' ||
+    value.length > 4096 ||
+    !/^[Mm]\s*[-+.\d][AaCcEeHhLlMmQqSsTtVvZz\d.,+\s-]+$/.test(value)
+  )
+    invalid(path, '须为以 M 起笔的 SVG 路径坐标，最多 4096 字符');
+};
+const portraitOutline = { id, d: portraitPath };
+const portraitGender = oneOf(['男', '女']);
 const range = list(int(-100000, 100000), 2, 2);
 const attrRequirements = forKeys(keys, optional(int(1, 100)));
 const eventCondition = optional(
@@ -366,6 +376,43 @@ const schema = object({
       2,
     ),
   }),
+  portraits: object({
+    FACES: list(object({ ...portraitOutline, gender: portraitGender }), 2, 256),
+    BROWS: list(object(portraitOutline), 1, 256),
+    EYES: list(object(portraitOutline), 1, 256),
+    NOSES: list(object(portraitOutline), 1, 256),
+    MOUTHS: list(object(portraitOutline), 1, 256),
+    HAIR: list(
+      object({
+        id,
+        gender: portraitGender,
+        back: portraitPath,
+        front: portraitPath,
+        strokes: portraitPath,
+        fall: optional(portraitPath),
+      }),
+      2,
+      256,
+    ),
+    HEADWEAR: list(
+      object({
+        ...portraitOutline,
+        rank: oneOf(ranks),
+        trim: portraitPath,
+        material: oneOf(['cloth', 'wood', 'jade', 'brass']),
+        hairline: optional(int(0, 90)),
+      }),
+      1,
+      256,
+    ),
+    BEARDS: list(object(portraitOutline), 1, 256),
+    COLLARS: list(object({ id, fold: portraitPath, facing: portraitPath, seam: portraitPath }), 1, 256),
+    CLOTHS: list(
+      object({ id, alignment: align, mineral: oneOf(['malachite', 'azurite', 'ochre', 'tea', 'indigo', 'charcoal']) }),
+      3,
+      256,
+    ),
+  }),
   quests: object({
     QUESTS: list(
       object({ id, weight: number(0.001, 100000), expires: int(1, 36), steps: list(object(decision), 3, 5) }),
@@ -427,6 +474,18 @@ export function validateGameData(input: unknown): asserts input is GameData {
   unique(world.SECTS, (x) => x.id, 'world.SECTS');
   unique(data.names.ENEMIES, (x) => x.name, 'names.ENEMIES');
   unique([...data.quests.QUESTS, ...data.quests.SECT_EVENTS], (x) => x.id, 'quests');
+  const { portraits } = data;
+  for (const [table, parts] of Object.entries(portraits))
+    unique<{ id: string }>(parts, (x) => x.id, `portraits.${table}`);
+  for (const gender of ['男', '女']) {
+    for (const table of ['FACES', 'HAIR'] as const) {
+      if (!portraits[table].some((x) => x.gender === gender)) invalid(`portraits.${table}`, `缺少${gender}性部件`);
+    }
+  }
+  if (!portraits.HEADWEAR.some((x) => x.rank === '外门')) invalid('portraits.HEADWEAR', '缺少外门冠饰');
+  for (const alignment of ['正', '中', '邪']) {
+    if (!portraits.CLOTHS.some((x) => x.alignment === alignment)) invalid('portraits.CLOTHS', `缺少${alignment}派衣色`);
+  }
   reference(knownRegion, 'zhongyuan', 'world.REGIONS');
   if (!data.names.ENEMIES.some((e) => e.minDanger === 1)) invalid('names.ENEMIES', '须有危险度 1 的敌人');
   if (!world.EVENTS.some((e) => (e.minDanger ?? 1) === 1)) invalid('world.EVENTS', '须有危险度 1 可触发的事件');

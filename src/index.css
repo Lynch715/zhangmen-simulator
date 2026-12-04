@@ -1354,3 +1354,168 @@ table .reckon-body {
   font-size: var(--text-section);
   font-weight: 400;
 }
+
+.portrait {
+  --portrait-paper: #e9dec5;
+  --portrait-ink: #302923;
+  --portrait-mourning: #292522;
+  --portrait-wash: #b0a17b;
+  --portrait-land: #878473;
+  --portrait-wash-light: #e9ddbd;
+  --portrait-skin-warm: #dbb58e;
+  --portrait-skin-wheat: #cba17a;
+  --portrait-skin-pale: #e1c4a5;
+  --portrait-skin-ashen: #c3bbac;
+  --portrait-warm-shade: #a76f50;
+  --portrait-lip: #885c4b;
+  --portrait-hair-dark: #39322c;
+  --portrait-hair-salt: #554f46;
+  --portrait-hair-silver: #b3aa98;
+  --portrait-hair-strokes-dark: #7a6b58;
+  --portrait-hair-strokes-salt: #a29a87;
+  --portrait-hair-strokes-silver: #71685a;
+  --portrait-azurite: #526e72;
+  --portrait-malachite: #6c795a;
+  --portrait-ochre: #a47753;
+  --portrait-tea: #89705d;
+  --portrait-indigo: #6c6375;
+  --portrait-charcoal: #625e58;
+  --portrait-linen: #c9b38e;
+  --portrait-bandage: #eee1c6;
+  --portrait-cloth: #837d67;
+  --portrait-wood: #83684c;
+  --portrait-jade: #86916d;
+  --portrait-brass: #bfa065;
+
+  position: relative;
+  display: inline-block;
+  width: var(--portrait-width);
+  max-width: 100%;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border: 1px solid var(--line-strong);
+  background: var(--portrait-paper);
+}
+
+.portrait::after {
+  position: absolute;
+  inset: 0;
+  background: url('/art/paper.webp') repeat;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  content: '';
+}
+
+.portrait svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.portrait--avatar {
+  --portrait-width: 40px;
+}
+
+.portrait--card {
+  --portrait-width: 96px;
+}
+
+.portrait--drawer {
+  --portrait-width: 180px;
+}
+
+.portrait--deceased {
+  border: 2px solid var(--portrait-mourning);
+  filter: grayscale(0.92);
+}
+
+.portrait-gallery {
+  width: min(100%, 1264px);
+  margin: 0 auto;
+  padding: clamp(12px, 3vw, 34px);
+}
+
+.portrait-gallery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  column-gap: 24px;
+  row-gap: 12px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.portrait-gallery-header h1 {
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--cinnabar);
+  font-size: 2em;
+}
+
+.portrait-gallery-header p {
+  margin: 5px 0 0;
+}
+
+.portrait-gallery-tools {
+  column-gap: 12px;
+}
+
+.portrait-gallery-tools a {
+  padding-block: 8px;
+  color: var(--azurite);
+  text-underline-offset: 0.25em;
+}
+
+.portrait-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px clamp(10px, 1.6vw, 20px);
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portrait-sample {
+  height: 100%;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.portrait-sample .portrait {
+  display: block;
+  width: 100%;
+}
+
+.portrait-sample h2 {
+  margin: 6px 0 2px;
+  font-size: var(--text-section);
+}
+
+.portrait-sample-state {
+  column-gap: 6px;
+  row-gap: 2px;
+  align-items: baseline;
+}
+
+.portrait-sample-state .tag {
+  margin: 0;
+}
+
+.portrait-sample-state .ochre {
+  border-color: var(--ochre);
+  color: var(--ochre);
+}
+
+@media (max-width: 1050px) {
+  .portrait-gallery-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .portrait-gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

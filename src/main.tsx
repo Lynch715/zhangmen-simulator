@@ -23,6 +23,12 @@ async function boot() {
       }),
     );
     installBaseData(Object.fromEntries(files));
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('portraits')) {
+      const { PortraitGallery } = await import('./ui/PortraitGallery');
+      document.title = '立绘样张 · 掌门模拟';
+      root.render(<PortraitGallery />);
+      return;
+    }
     root.render(
       <StrictMode>
         <App />
