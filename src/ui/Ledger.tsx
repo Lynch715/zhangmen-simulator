@@ -27,9 +27,9 @@ export function Ledger() {
   const maxNet = Math.max(1, ...months.map(({ report }) => Math.abs(report.net)));
   const indicators = [
     { label: '期初库存', value: report.opening, color: '' },
-    { label: '实收', value: report.income, color: 'green' },
-    { label: '实支', value: report.expense, color: 'red' },
-    { label: isCurrent ? '当前库存' : '期末库存', value: report.closing, color: 'gold' },
+    { label: '实收', value: report.income, color: 'malachite' },
+    { label: '实支', value: report.expense, color: 'cinnabar' },
+    { label: isCurrent ? '当前库存' : '期末库存', value: report.closing, color: 'gamboge' },
   ];
 
   return (

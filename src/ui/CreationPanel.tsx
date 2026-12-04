@@ -20,7 +20,7 @@ export function CreationPanel() {
     <details className="card creation-form">
       <summary>自创武学</summary>
       <p className="dim">藏经阁达 3 级后，可由一流、悟性至少 55 的掌门、长老或亲传，以已学至半数层的馆藏武学为根基。</p>
-      {blocked && <p className="red">{blocked}</p>}
+      {blocked && <p className="cinnabar">{blocked}</p>}
       {!blocked && !selected && <p className="dim">暂无符合条件的创武者与根基武学。</p>}
       {selected && source && preview && (
         <form

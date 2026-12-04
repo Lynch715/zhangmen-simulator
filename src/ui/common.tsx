@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { REALMS } from '../data/core';
+import { APTITUDES, REALMS } from '../data/core';
 import { aptitude } from '../engine/disciple';
 import type { Attrs } from '../engine/types';
 import type { Confirmation } from './context';
@@ -7,7 +7,7 @@ import type { Confirmation } from './context';
 export function Bar({
   v,
   max = 100,
-  color = 'var(--gold)',
+  color = 'var(--ink)',
   w,
 }: {
   v: number;
@@ -25,21 +25,26 @@ export function Bar({
 
 export function AptTag({ attrs }: { attrs: Attrs }) {
   const a = aptitude(attrs);
+  const color = /^var\(--(?:ink-3|malachite|azurite|indigo-ink|gamboge|ochre|cinnabar)\)$/.test(a.color)
+    ? a.color
+    : ['var(--ink-3)', 'var(--malachite)', 'var(--azurite)', 'var(--indigo-ink)', 'var(--ochre)'][
+        Math.min(APTITUDES.indexOf(a), 4)
+      ];
   return (
-    <span className="tag" style={{ color: a.color, borderColor: a.color }}>
+    <span className="tag" style={{ color, borderColor: color }}>
       {a.name}
     </span>
   );
 }
 
 const REALM_COLORS = [
-  'var(--faint)',
-  'var(--dim)',
-  'var(--green)',
-  'var(--blue)',
-  'var(--purple)',
-  'var(--gold)',
-  'var(--red)',
+  'var(--ink-3)',
+  'var(--ink-2)',
+  'var(--malachite)',
+  'var(--azurite)',
+  'var(--indigo-ink)',
+  'var(--gamboge)',
+  'var(--cinnabar)',
 ];
 export function Realm({ r }: { r: number }) {
   return <span style={{ color: REALM_COLORS[r] }}>{REALMS[r].name}</span>;

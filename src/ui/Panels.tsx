@@ -80,7 +80,7 @@ export function Overview() {
         <h2>门派总览</h2>
         <span className="sp" />
         {g.retreat ? (
-          <span className="gold">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span>
+          <span className="gamboge">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span>
         ) : (
           <>
             <button disabled={g.turn < g.leadershipReady} onClick={() => act(startRetreat)}>
@@ -98,7 +98,7 @@ export function Overview() {
       <div className="grid g4">
         <div className="card">
           <div className="dim">门派称号</div>
-          <div className="metric-title gold">{t}</div>
+          <div className="metric-title gamboge">{t}</div>
           {nextT && (
             <>
               <Bar v={g.fame} max={nextT.fame} />
@@ -117,10 +117,10 @@ export function Overview() {
         </div>
         <div className="card">
           <div className="dim">门风（正邪）</div>
-          <div className={`metric-title ${alignment === '正' ? 'blue' : alignment === '邪' ? 'red' : ''}`}>
+          <div className={`metric-title ${alignment === '正' ? 'azurite' : alignment === '邪' ? 'cinnabar' : ''}`}>
             {alignment === '中' ? '中立' : alignment} {g.align}
           </div>
-          <Bar v={g.align + 100} max={200} color={g.align >= 0 ? 'var(--blue)' : 'var(--red)'} />
+          <Bar v={g.align + 100} max={200} color={g.align >= 0 ? 'var(--azurite)' : 'var(--cinnabar)'} />
         </div>
         <div className="card">
           <div className="dim">武林大会</div>
@@ -286,7 +286,7 @@ export function Library() {
               const can = ds.filter((d) => !canLearn(d, s)).length;
               return (
                 <tr key={id} title={s.desc}>
-                  <td className="gold">
+                  <td className="gamboge">
                     {s.name}
                     {authored && (
                       <span className="tag" title={`${authored.author}由《${authored.source}》推演`}>
@@ -296,7 +296,7 @@ export function Library() {
                   </td>
                   <td>{GRADE_NAMES[s.grade]}</td>
                   <td>{s.type}</td>
-                  <td className={s.align === '正' ? 'blue' : s.align === '邪' ? 'red' : 'dim'}>{s.align}</td>
+                  <td className={s.align === '正' ? 'azurite' : s.align === '邪' ? 'cinnabar' : 'dim'}>{s.align}</td>
                   <td>{s.power}</td>
                   <td>{s.difficulty}</td>
                   <td>{s.maxLevel}</td>
@@ -352,7 +352,7 @@ export function Buildings() {
       <h2>门派建筑</h2>
       <div className="row">
         {g.retreat ? (
-          <span className="gold">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span>
+          <span className="gamboge">掌门闭关中，距出关 {g.retreat.until - g.turn} 旬</span>
         ) : (
           <>
             <button disabled={g.turn < g.leadershipReady} onClick={() => act(startRetreat)}>
@@ -411,7 +411,7 @@ export function Buildings() {
                     </span>
                     <span className="sp" />
                     <button
-                      className={upgrade.monthsLeft < 2 || upgrade.payrollShortfall > 0 ? 'warning' : 'primary'}
+                      className={upgrade.monthsLeft < 2 || upgrade.payrollShortfall > 0 ? 'warning' : undefined}
                       disabled={g.res.silver < c.silver || g.res.iron < c.iron}
                       onClick={() => act((g) => upgradeBuilding(g, id))}
                     >
@@ -420,7 +420,7 @@ export function Buildings() {
                   </div>
                 </>
               ) : (
-                <div className="gold">已满级</div>
+                <div className="gamboge">已满级</div>
               )}
             </div>
           );
@@ -500,7 +500,7 @@ export function Storage() {
                     const s = skillDef(g, id);
                     return (
                       <tr key={id} title={s.desc}>
-                        <td className="gold">{s.name}</td>
+                        <td className="gamboge">{s.name}</td>
                         <td className="dim">
                           {GRADE_NAMES[s.grade]}·{s.type}
                         </td>
@@ -538,7 +538,7 @@ export function Storage() {
             </TableScroll>
             <div className="row">
               <span>购粮 {grainPrice(g)} 两/单位</span>
-              {g.turn < g.grainScarcityUntil && <span className="red">灾荒涨价</span>}
+              {g.turn < g.grainScarcityUntil && <span className="cinnabar">灾荒涨价</span>}
               <button className="small" onClick={() => act((g) => buyGrain(g, 50))}>
                 买 50 粮
               </button>
@@ -550,7 +550,7 @@ export function Storage() {
                   <tbody>
                     {g.auction.items.map((id, index) => (
                       <tr key={id}>
-                        <td className="gold">{ITEM_MAP[id].name}</td>
+                        <td className="gamboge">{ITEM_MAP[id].name}</td>
                         <td>{ITEM_MAP[id].desc}</td>
                         <td>{marketPrice(g, ITEM_MAP[id].price)}两</td>
                         <td>
@@ -585,7 +585,7 @@ export function Storage() {
               {REGIONS.map((r) => (
                 <tr key={r.id}>
                   <td>{r.name}</td>
-                  <td className="red">{'★'.repeat(r.danger)}</td>
+                  <td className="cinnabar">{'★'.repeat(r.danger)}</td>
                   <td className="dim">
                     {{ silver: '银两', herbs: '药材', iron: '精铁', fame: '声望', skill: '武学' }[r.specialty]}
                   </td>
@@ -635,11 +635,11 @@ export function Jianghu() {
                 const sp = sr.find((x) => x.name === r.name)!;
                 return (
                   <tr key={r.id} title={r.desc}>
-                    <td className="gold">
+                    <td className="gamboge">
                       {r.name}
-                      {r.allied && <span className="green"> [盟]</span>}
+                      {r.allied && <span className="malachite"> [盟]</span>}
                     </td>
-                    <td className={r.align === '正' ? 'blue' : r.align === '邪' ? 'red' : 'dim'}>{r.align}</td>
+                    <td className={r.align === '正' ? 'azurite' : r.align === '邪' ? 'cinnabar' : 'dim'}>{r.align}</td>
                     <td className="dim">{REGIONS.find((x) => x.id === r.region)?.name}</td>
                     <td>{sp.power}</td>
                     <td>{r.fame}</td>
@@ -649,7 +649,8 @@ export function Jianghu() {
                     </td>
                     <td
                       style={{
-                        color: r.relation >= 30 ? 'var(--green)' : r.relation <= -30 ? 'var(--red)' : undefined,
+                        color:
+                          r.relation >= 30 ? 'var(--malachite)' : r.relation <= -30 ? 'var(--cinnabar)' : undefined,
                       }}
                     >
                       {Math.round(r.relation)}
@@ -828,7 +829,7 @@ export function Tournament() {
         <>
           <div className="row" style={{ marginTop: 12 }}>
             <h3 style={{ margin: 0 }}>
-              天元{t.year}年 · 冠军 <span className="gold">{t.champion}</span>（{t.championSect}）· 本派最佳：
+              天元{t.year}年 · 冠军 <span className="gamboge">{t.champion}</span>（{t.championSect}）· 本派最佳：
               {t.playerBest}
             </h3>
             <span className="sp" />
@@ -1015,7 +1016,7 @@ export function Wars() {
             <strong>
               {turnLabel(w.turn)} · {w.defending ? '守山' : '出战'} · {w.rivalName}
             </strong>
-            <span className={w.won ? 'gold' : 'red'}>{w.won ? '胜' : '负'}</span>
+            <span className={w.won ? 'gamboge' : 'cinnabar'}>{w.won ? '胜' : '负'}</span>
           </div>
           {w.claimedSkill ? (
             <p>已割得《{skillDef(g, w.claimedSkill).name}》</p>
@@ -1067,15 +1068,15 @@ export function Decisions() {
         return (
           <div key={p.id} className="card">
             <div className="row">
-              <strong className="gold">{step.title}</strong>
+              <strong className="gamboge">{step.title}</strong>
               <span>
                 {p.kind} · {rival?.name ?? actor?.name}
               </span>
               <span className="sp" />
               <span className="dim">余 {Math.max(0, p.expires - g.turn)} 旬</span>
             </div>
-            <p>{step.text}</p>
-            {why && <p className="red">{why}</p>}
+            <p className="narrative">{step.text}</p>
+            {why && <p className="cinnabar">{why}</p>}
             <div className="row">
               {step.options.map((o, i) => (
                 <button

@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { DATA_TABLES, installBaseData } from './engine/gameData';
 import './index.css';
 import App from './App';
+import { applyTheme, readTheme } from './ui/theme';
 
+applyTheme(readTheme());
 const root = createRoot(document.getElementById('root')!);
 
 async function boot() {
@@ -30,7 +32,7 @@ async function boot() {
     root.render(
       <div className="start card">
         <h2>江湖数据加载失败</h2>
-        <p className="red">{error instanceof Error ? error.message : String(error)}</p>
+        <p className="cinnabar">{error instanceof Error ? error.message : String(error)}</p>
         <button onClick={() => void boot()}>重试</button>
       </div>,
     );

@@ -23,6 +23,7 @@ import {
   Wars,
 } from './ui/Panels';
 import { MonthlyChange } from './ui/Finance';
+import { ThemeSetting } from './ui/ThemeSetting';
 import { Ledger } from './ui/Ledger';
 import { Yearbook } from './ui/Yearbook';
 
@@ -170,7 +171,7 @@ export default function App() {
         <header className="top">
           <div className="sect-heading">
             <h1 className="title">{g.sectName}</h1>
-            <span className="tag gold">{sectTitle(g.fame)}</span>
+            <span className="tag gamboge">{sectTitle(g.fame)}</span>
           </div>
           <div className="top-resources" role="group" aria-label="时节与门派资源">
             <span className="stat time-stat">
@@ -182,7 +183,7 @@ export default function App() {
                 {g.res.silver} <MonthlyChange net={forecast.net} />
               </b>
               {forecast.nextPayroll.shortfall > 0 && (
-                <small className="red" title="下次发薪与维护预计缺口">
+                <small className="cinnabar" title="下次发薪与维护预计缺口">
                   发薪差 {forecast.nextPayroll.shortfall} 两
                 </small>
               )}
@@ -309,6 +310,7 @@ function SaveMenu({ g, onLoad }: { g: GameState; onLoad: (g: GameState) => void 
               关闭
             </button>
           </div>
+          <ThemeSetting />
           {['1', '2', '3'].map((s) => (
             <div key={s} className="row save-slot">
               <span>档{s}</span>
@@ -466,6 +468,8 @@ function Start({
           </div>
         </fieldset>
         <div className="row">
+          <ThemeSetting />
+          <span className="sp" />
           <button className="small quiet" onClick={() => modFile.current?.click()}>
             导入 mod JSON
           </button>
@@ -489,7 +493,7 @@ function Start({
           />
           {mod && (
             <>
-              <span className="gold">{mod.file}</span>
+              <span className="gamboge">{mod.file}</span>
               <button
                 className="small quiet"
                 onClick={() => {

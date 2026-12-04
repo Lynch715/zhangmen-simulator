@@ -10,7 +10,7 @@ export function TaskCell({ d }: { d: Disciple }) {
   const { g, act } = useGame();
   if (d.expedition)
     return (
-      <span className="blue">
+      <span className="azurite">
         历练·{REGION_MAP[d.expedition.regionId].name.split('·')[0]} 余{d.expedition.remaining}旬
       </span>
     );

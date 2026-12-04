@@ -55,3 +55,18 @@ npm run build    # 生成 dist/ 静态网页
 - 导入时检查数据类型、范围和引用。mod 随开局存档保存，读取普通存档时使用默认资料。年鉴从当前版本结算的第一个年终开始记录。
 - 普通历练事件的 `req` 支持地区 ID（`region`）、门风（`alignments`，例如 `["正", "中"]`）、属性下限（`attrs`）、境界序号下限（`realm`）和持有物品 ID（`item`）。
 - `npm test` 运行引擎与数据测试，`npm run build` 运行 TypeScript 检查并构建静态站点。
+
+## 维护离线字库
+
+浏览器从 `public/fonts/` 加载文楷与宋体的 WOFF2 子集。纸本及夜读主题共用字库。正文优先使用系统宋体，随附思源宋体供没有合适系统字体的平台使用。
+
+修改姓名、文案或数据表后，先执行 `npm run export-data`，再用原版字体重建子集。脚本收集通用规范一级 3500 字、姓名库、公开数据以及游戏界面用字。一级字表取自 Unicode 17.0 Unihan 的 `kTGH`，许可证见 `scripts/UNICODE-LICENSE.txt`。 [Unicode 字表说明](https://www.unicode.org/reports/tr38/#kTGH)
+
+```bash
+python3 -m venv /tmp/zhangmen-font-tools
+/tmp/zhangmen-font-tools/bin/python -m pip install 'fonttools[woff]==4.62.1'
+npm run export-data
+PYTHON=/tmp/zhangmen-font-tools/bin/python npm run subset-fonts -- /path/to/LXGWWenKai-Regular.ttf '/path/to/NotoSerifSC[wght].ttf'
+```
+
+字体来源为 [霞鹜文楷 v1.530](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530) 和 [Google Fonts 思源宋体](https://github.com/google/fonts/tree/main/ofl/notoserifsc)。两份 OFL 授权随子集保存在 `public/fonts/`。完整字体和生成工具仅在重建字库时使用。

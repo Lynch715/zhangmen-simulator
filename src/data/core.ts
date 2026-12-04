@@ -12,11 +12,11 @@ export const ATTR_KEYS: AttrKey[] = ['gengu', 'wuxing', 'shenfa', 'bili', 'fuyua
 
 // ===== 资质 =====
 export const APTITUDES = [
-  { name: '凡品', min: 0, color: '#8a8a8a' },
-  { name: '良材', min: 270, color: '#4f9d5d' },
-  { name: '英才', min: 330, color: '#3c7fc4' },
-  { name: '奇才', min: 390, color: '#9a52c7' },
-  { name: '天纵', min: 450, color: '#d4892a' },
+  { name: '凡品', min: 0, color: 'var(--ink-3)' },
+  { name: '良材', min: 270, color: 'var(--malachite)' },
+  { name: '英才', min: 330, color: 'var(--azurite)' },
+  { name: '奇才', min: 390, color: 'var(--indigo-ink)' },
+  { name: '天纵', min: 450, color: 'var(--ochre)' },
 ];
 
 // ===== 境界 =====

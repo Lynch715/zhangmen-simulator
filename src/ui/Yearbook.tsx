@@ -14,13 +14,13 @@ const metrics = {
 } as const;
 type Metric = keyof typeof metrics;
 const colors = [
-  'var(--faint)',
-  'var(--gold)',
-  'var(--green)',
-  'var(--blue)',
-  'var(--purple)',
+  'var(--ink-3)',
+  'var(--gamboge)',
+  'var(--malachite)',
+  'var(--azurite)',
+  'var(--indigo-ink)',
   'var(--ochre)',
-  'var(--red)',
+  'var(--cinnabar)',
 ];
 const W = 700,
   H = 250,
@@ -35,7 +35,7 @@ function Trend({ records, metric }: { records: YearRecord[]; metric: Metric }) {
   const series =
     field === 'realms'
       ? REALMS.map((r, i) => ({ name: r.name, color: colors[i], values: records.map((y) => y.realms[i]) }))
-      : [{ name: metric, color: 'var(--gold)', values: records.map((y) => y[field]) }];
+      : [{ name: metric, color: 'var(--gamboge)', values: records.map((y) => y[field]) }];
   const maximum = ranking
     ? Math.max(...records.map((y) => y.sects), 2)
     : Math.max(...series.flatMap((s) => s.values), 1);
@@ -49,42 +49,44 @@ function Trend({ records, metric }: { records: YearRecord[]; metric: Metric }) {
   const gap = Math.max(1, Math.ceil(records.length / 8));
   return (
     <>
-      <svg className="trend-chart" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${metric}逐年走势`}>
-        <title>{metric}逐年走势</title>
-        {ticks.map((tick) => (
-          <g key={tick}>
-            <line x1={L} y1={y(tick)} x2={W - R} y2={y(tick)} stroke="currentColor" opacity="0.18" />
-            <text x={L - 7} y={y(tick)} fill="currentColor" fontSize="11" textAnchor="end" dominantBaseline="middle">
-              {tick.toLocaleString('zh-CN')}
-            </text>
-          </g>
-        ))}
-        {records.map(
-          (record, i) =>
-            (i % gap === 0 || (i === records.length - 1 && i % gap >= gap / 2)) && (
-              <text key={record.year} x={x(i)} y={H - 10} fill="currentColor" fontSize="11" textAnchor="middle">
-                {record.year}年
+      <div className="table-scroll">
+        <svg className="trend-chart" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${metric}逐年走势`}>
+          <title>{metric}逐年走势</title>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={L} y1={y(tick)} x2={W - R} y2={y(tick)} stroke="currentColor" opacity="0.18" />
+              <text x={L - 7} y={y(tick)} fill="currentColor" fontSize="16" textAnchor="end" dominantBaseline="middle">
+                {tick.toLocaleString('zh-CN')}
               </text>
-            ),
-        )}
-        {series.map((s) => (
-          <g key={s.name} stroke={s.color} fill={s.color}>
-            <polyline
-              points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
-              fill="none"
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
-            {s.values.map((v, i) => (
-              <circle key={records[i].year} cx={x(i)} cy={y(v)} r={records.length > 30 ? 2 : 3}>
-                <title>
-                  {records[i].year}年 · {s.name} {v}
-                </title>
-              </circle>
-            ))}
-          </g>
-        ))}
-      </svg>
+            </g>
+          ))}
+          {records.map(
+            (record, i) =>
+              (i % gap === 0 || (i === records.length - 1 && i % gap >= gap / 2)) && (
+                <text key={record.year} x={x(i)} y={H - 10} fill="currentColor" fontSize="16" textAnchor="middle">
+                  {record.year}年
+                </text>
+              ),
+          )}
+          {series.map((s) => (
+            <g key={s.name} stroke={s.color} fill={s.color}>
+              <polyline
+                points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}
+                fill="none"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+              />
+              {s.values.map((v, i) => (
+                <circle key={records[i].year} cx={x(i)} cy={y(v)} r={records.length > 30 ? 2 : 3}>
+                  <title>
+                    {records[i].year}年 · {s.name} {v}
+                  </title>
+                </circle>
+              ))}
+            </g>
+          ))}
+        </svg>
+      </div>
       {field === 'realms' && (
         <div className="row">
           {series.map((s) => (

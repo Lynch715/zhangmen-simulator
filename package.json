@@ -11,9 +11,11 @@
     "sim": "node --import tsx src/sim/simulate.ts",
     "test": "vitest run",
     "export-data": "node --import tsx scripts/export-data.ts",
+    "subset-fonts": "node --import tsx scripts/subset-fonts.ts",
+    "check:theme": "node --import tsx scripts/check-theme.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run format:check && npm run lint"
+    "check": "npm run format:check && npm run lint && npm run check:theme"
   },
   "dependencies": {
     "react": "^19.3.1",

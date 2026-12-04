@@ -52,14 +52,14 @@ export function Disciples() {
         </h2>
         <div className="row" role="group" aria-label="弟子视图">
           <button
-            className={training ? 'small primary' : 'small'}
+            className={training ? 'small is-selected' : 'small'}
             aria-pressed={training}
             onClick={() => setTraining(true)}
           >
             培养面板
           </button>
           <button
-            className={training ? 'small' : 'small primary'}
+            className={training ? 'small' : 'small is-selected'}
             aria-pressed={!training}
             onClick={() => setTraining(false)}
           >
@@ -117,7 +117,7 @@ export function Disciples() {
                   <tr key={d.id} className="click" onClick={() => openDisciple(d.id)}>
                     <td>
                       <button
-                        className="quiet inline-action"
+                        className="quiet inline-action disciple-name"
                         onClick={(event) => {
                           event.stopPropagation();
                           openDisciple(d.id);
@@ -127,13 +127,13 @@ export function Disciples() {
                       </button>
                       <span className="faint"> {d.gender}</span>
                       {g.tournamentEntrants.includes(d.id) && (
-                        <span className="gold" title="武林大会参赛">
+                        <span className="gamboge" title="武林大会参赛">
                           {' '}
                           ⚑
                         </span>
                       )}
                     </td>
-                    <td className={d.rank === '掌门' ? 'gold' : ''}>{d.rank}</td>
+                    <td className={d.rank === '掌门' ? 'gamboge' : ''}>{d.rank}</td>
                     <td>{d.age}</td>
                     <td>
                       <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
@@ -142,7 +142,9 @@ export function Disciples() {
                           v={d.cultivation}
                           max={REALMS[d.realm].need ?? Infinity}
                           w={50}
-                          color={d.cultivation >= (REALMS[d.realm].need ?? Infinity) ? 'var(--red)' : 'var(--gold)'}
+                          color={
+                            d.cultivation >= (REALMS[d.realm].need ?? Infinity) ? 'var(--cinnabar)' : 'var(--gamboge)'
+                          }
                         />
                       </div>
                     </td>
@@ -205,7 +207,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
         </button>
       </div>
       <div className="row" style={{ margin: '6px 0' }}>
-        <span className="gold">{d.rank}</span>
+        <span className="gamboge">{d.rank}</span>
         <Realm r={d.realm} />
         <AptTag attrs={d.attrs} />
         {d.traits.map((t) => (
@@ -213,14 +215,14 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
             {t}
           </span>
         ))}
-        {dead && <span className="red">已故/离派</span>}
+        {dead && <span className="cinnabar">已故/离派</span>}
       </div>
       <div className="kv">
         <span>修为</span>
         <span>
           {Math.round(d.cultivation)} / {REALMS[d.realm].need ?? '—'}{' '}
-          {d.bottleneck > 0 && <span className="red">（瓶颈×{d.bottleneck}）</span>}
-          {d.btBoost > 0 && <span className="green"> 突破+{Math.round(d.btBoost * 100)}%</span>}
+          {d.bottleneck > 0 && <span className="cinnabar">（瓶颈×{d.bottleneck}）</span>}
+          {d.btBoost > 0 && <span className="malachite"> 突破+{Math.round(d.btBoost * 100)}%</span>}
         </span>
         <span>修炼速度</span>
         <span>
@@ -281,7 +283,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
                 <tr key={s.id}>
                   <td title={def.desc}>
                     {def.name}
-                    {d.mainNeigong === s.id && <span className="gold"> (主修)</span>}
+                    {d.mainNeigong === s.id && <span className="gamboge"> (主修)</span>}
                   </td>
                   <td className="dim">
                     {GRADE_NAMES[def.grade]}·{def.type}
@@ -409,7 +411,7 @@ export function DiscipleDrawer({ id, onClose }: { id: string; onClose: () => voi
         {!g.relations.some((r) => r.a === id || r.b === id) && <span className="faint">暂无关系</span>}
       </div>
       <h3>生平</h3>
-      <div className="log">
+      <div className="log narrative">
         {d.history.map((h, i) => (
           <div key={i} className="e dim">
             {h}

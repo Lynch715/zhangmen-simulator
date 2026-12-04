@@ -28,7 +28,7 @@ function ReserveWarning({
 }) {
   if (months >= 3) return null;
   return (
-    <p className="red">
+    <p className="cinnabar">
       {resource}预计仅撑 {monthsLabel(months)}。
       {additionalWorkers === null
         ? `现有可改派人手不足，需补充${resource}。`
@@ -77,7 +77,7 @@ export function Finance() {
             </dd>
           </dl>
           {nextPayroll.shortfall > 0 && (
-            <p className="red">
+            <p className="cinnabar">
               下次发薪与维护预计缺 {nextPayroll.shortfall} 两，届时可用 {nextPayroll.available} 两。
             </p>
           )}
@@ -114,12 +114,12 @@ export function Finance() {
 export function UpgradeReserve({ silver, monthsLeft, payrollShortfall }: ReturnType<typeof forecastUpgrade>) {
   return (
     <>
-      <div className={monthsLeft < 2 ? 'red' : 'dim'}>
+      <div className={monthsLeft < 2 ? 'cinnabar' : 'dim'}>
         升级后余银 {silver} 两／
         {Number.isFinite(monthsLeft) ? `可支撑 ${monthsLabel(monthsLeft)}` : monthsLabel(monthsLeft)}
       </div>
       {silver >= 0 && payrollShortfall > 0 && (
-        <div className="red">升级后下次发薪与维护预计缺 {payrollShortfall} 两。</div>
+        <div className="cinnabar">升级后下次发薪与维护预计缺 {payrollShortfall} 两。</div>
       )}
     </>
   );

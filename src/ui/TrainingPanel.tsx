@@ -98,12 +98,16 @@ export function TrainingPanel({ members }: { members: Disciple[] }) {
         <div className="row" role="group" aria-label="培养数据时段">
           <button
             aria-pressed={!actual}
-            className={actual ? 'small' : 'small primary'}
+            className={actual ? 'small' : 'small is-selected'}
             onClick={() => setActual(false)}
           >
             下旬预估
           </button>
-          <button aria-pressed={actual} className={actual ? 'small primary' : 'small'} onClick={() => setActual(true)}>
+          <button
+            aria-pressed={actual}
+            className={actual ? 'small is-selected' : 'small'}
+            onClick={() => setActual(true)}
+          >
             近{TRAINING_HISTORY_LIMIT}旬实绩
           </button>
         </div>
@@ -134,7 +138,7 @@ export function TrainingPanel({ members }: { members: Disciple[] }) {
               return (
                 <tr key={d.id}>
                   <td>
-                    <button className="quiet inline-action" onClick={() => openDisciple(d.id)}>
+                    <button className="quiet inline-action disciple-name" onClick={() => openDisciple(d.id)}>
                       {d.name}
                     </button>
                     <div className="meta dim">
@@ -198,7 +202,7 @@ export function TrainingPanel({ members }: { members: Disciple[] }) {
                   </td>
                   <td>
                     {breakthrough.chance !== null && (
-                      <strong className="digits gold">{Math.round(breakthrough.chance * 100)}%</strong>
+                      <strong className="digits gamboge">{Math.round(breakthrough.chance * 100)}%</strong>
                     )}
                     <div className="meta dim">{breakthrough.status}</div>
                   </td>

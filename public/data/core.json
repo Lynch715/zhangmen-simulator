@@ -19,27 +19,27 @@
     {
       "name": "凡品",
       "min": 0,
-      "color": "#8a8a8a"
+      "color": "var(--ink-3)"
     },
     {
       "name": "良材",
       "min": 270,
-      "color": "#4f9d5d"
+      "color": "var(--malachite)"
     },
     {
       "name": "英才",
       "min": 330,
-      "color": "#3c7fc4"
+      "color": "var(--azurite)"
     },
     {
       "name": "奇才",
       "min": 390,
-      "color": "#9a52c7"
+      "color": "var(--indigo-ink)"
     },
     {
       "name": "天纵",
       "min": 450,
-      "color": "#d4892a"
+      "color": "var(--ochre)"
     }
   ],
   "REALMS": [

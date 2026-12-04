@@ -1,39 +1,76 @@
+@font-face {
+  font-family: 'Zhangmen Kai';
+  src: url('/fonts/wenkai.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Zhangmen Song';
+  src: url('/fonts/noto-serif-sc.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
-  color-scheme: dark;
-  --bg: #121713;
-  --panel: #1b221d;
-  --panel2: #242d26;
-  --inset: #151c17;
-  --line: #37453a;
-  --control-line: #637166;
-  --ink: #f0e8d7;
-  --dim: #c0bbab;
-  --faint: #a4aa9c;
-  --gold: #e2bd7d;
-  --gold-hover: #f4d7a2;
-  --gold-ink: #251c11;
-  --gold-wash: #332c20;
-  --red: #f0a193;
-  --red-wash: #3a2523;
-  --green: #a5c99e;
-  --blue: #a6c4e1;
-  --purple: #ceafe4;
-  --ochre: #efab69;
-  --shadow: 0 14px 40px #0006;
-  --radius: 8px;
-  --font-title: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', SimSun, STSong, serif;
-  --font-body: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
-  --font-number: ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', var(--font-body);
+  color-scheme: light;
+  --paper: #efe6d2;
+  --paper-sunk: #e6dbc2;
+  --paper-raised: #f5eedd;
+  --line: #c9b993;
+  --line-strong: #8a7a5c;
+  --ink: #2b2622;
+  --ink-2: #5a4e3e;
+  --ink-3: #645848;
+  --cinnabar: #a8352a;
+  --azurite: #2f5e6b;
+  --gamboge: #755814;
+  --malachite: #46603a;
+  --ochre: #8a4b2a;
+  --indigo-ink: #5b4a6b;
+  --selection: color-mix(in srgb, var(--gamboge) 7%, var(--paper-raised));
+  --cinnabar-wash: color-mix(in srgb, var(--cinnabar) 3%, var(--paper));
+  --engraving-shadow: 0 8px 28px #261c1740;
+  --scrim: #1a140e92;
+  --cover-ground: #201912;
+  --cover-ink: #f5eedd;
+  --texture-filter: none;
+  --radius: 2px;
+  --font-title: 'Zhangmen Kai', 'Kaiti SC', STKaiti, KaiTi, var(--font-body);
+  --font-body: 'Songti SC', 'Source Han Serif SC', SimSun, STSong, 'Zhangmen Song', serif;
   --text-meta: 0.8125rem;
   --text-table: 0.875rem;
   --text-section: 1.125rem;
-  --text-page: 1.5rem;
+  --text-page: 1.375rem;
 
   font-family: var(--font-body);
   font-size: 100%;
   line-height: 1.55;
   color: var(--ink);
-  background: var(--bg);
+  background: var(--paper);
+}
+
+:root[data-theme='night'] {
+  color-scheme: dark;
+  --paper: #1a1714;
+  --paper-sunk: #14120f;
+  --paper-raised: #24201b;
+  --line: #3a332a;
+  --line-strong: #6b5e4a;
+  --ink: #e9dfc9;
+  --ink-2: #c4b89f;
+  --ink-3: #9a8f7a;
+  --cinnabar: #d9695a;
+  --azurite: #7fa9b5;
+  --gamboge: #d2ae5e;
+  --malachite: #93b07f;
+  --ochre: #d08a5e;
+  --indigo-ink: #b5a2c8;
+  --engraving-shadow: 0 10px 36px #100c097d;
+  --scrim: #100c09b3;
+  --texture-filter: grayscale(1) invert(1);
 }
 
 * {
@@ -42,6 +79,18 @@
 
 body {
   margin: 0;
+  isolation: isolate;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: url('/art/paper.webp') repeat;
+  opacity: 0.06;
+  filter: var(--texture-filter);
 }
 
 button,
@@ -51,12 +100,12 @@ input {
 }
 
 button {
-  --button-bg: var(--panel2);
-  --button-border: var(--control-line);
+  --button-bg: var(--paper-sunk);
+  --button-border: var(--line-strong);
   --button-ink: var(--ink);
-  --button-hover-bg: var(--gold-wash);
-  --button-hover-border: var(--gold);
-  --button-hover-ink: var(--gold-hover);
+  --button-hover-bg: var(--selection);
+  --button-hover-border: var(--gamboge);
+  --button-hover-ink: var(--gamboge);
 
   min-height: 40px;
   padding: 6px 14px;
@@ -75,33 +124,36 @@ button {
 }
 
 button.primary {
-  --button-bg: var(--gold);
-  --button-border: var(--gold);
-  --button-ink: var(--gold-ink);
-  --button-hover-bg: var(--gold-hover);
-  --button-hover-ink: var(--gold-ink);
+  --button-bg: var(--cinnabar);
+  --button-border: var(--cinnabar);
+  --button-ink: var(--paper);
+  --button-hover-bg: var(--cinnabar);
+  --button-hover-border: var(--ink);
+  --button-hover-ink: var(--paper);
 }
 
 button.quiet {
   --button-bg: transparent;
   --button-border: transparent;
-  --button-ink: var(--dim);
+  --button-ink: var(--ink-2);
 }
 
 button.warning {
-  --button-bg: var(--gold-wash);
-  --button-border: var(--gold);
-  --button-ink: var(--gold-hover);
-  --button-hover-bg: #443725;
+  --button-bg: var(--paper-raised);
+  --button-border: var(--ochre);
+  --button-ink: var(--ochre);
+  --button-hover-bg: var(--paper);
+  --button-hover-border: var(--ochre);
+  --button-hover-ink: var(--ochre);
 }
 
 button.danger {
-  --button-bg: var(--red-wash);
-  --button-border: var(--red);
-  --button-ink: var(--red);
-  --button-hover-bg: #51312d;
-  --button-hover-border: var(--red);
-  --button-hover-ink: var(--ink);
+  --button-bg: var(--paper-raised);
+  --button-border: var(--cinnabar);
+  --button-ink: var(--cinnabar);
+  --button-hover-bg: var(--cinnabar-wash);
+  --button-hover-border: var(--cinnabar);
+  --button-hover-ink: var(--cinnabar);
 }
 
 @media (hover: hover) {
@@ -110,19 +162,24 @@ button.danger {
     border-color: var(--button-hover-border);
     color: var(--button-hover-ink);
   }
+
+  button.quiet:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 button:active:not(:disabled) {
   background: var(--button-hover-bg);
-  box-shadow: inset 0 2px 5px #0005;
+  box-shadow: inset 0 2px 4px var(--scrim);
 }
 
 button:disabled,
 select:disabled,
 input:disabled {
-  background: var(--inset);
+  background: var(--paper-sunk);
   border-color: var(--line);
-  color: var(--faint);
+  color: var(--ink-3);
   cursor: not-allowed;
 }
 
@@ -139,7 +196,7 @@ button.inline-action {
 }
 
 :where(button, input, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--gold-hover);
+  outline: 2px solid var(--gamboge);
   outline-offset: 2px;
 }
 
@@ -149,14 +206,14 @@ input:not([type='checkbox'], [type='radio'], [type='file']) {
   max-width: 100%;
   padding: 4px 9px;
   color: var(--ink);
-  background: var(--inset);
-  border: 1px solid var(--control-line);
-  border-radius: 6px;
+  background: var(--paper-sunk);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
   font-size: var(--text-table);
 }
 
 input::placeholder {
-  color: var(--faint);
+  color: var(--ink-3);
 }
 
 input[type='checkbox'],
@@ -164,7 +221,7 @@ input[type='radio'] {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--gold);
+  accent-color: var(--cinnabar);
   flex: none;
 }
 
@@ -201,7 +258,7 @@ h2 {
 
 h3 {
   margin: 16px 0 8px;
-  color: var(--gold);
+  color: var(--gamboge);
   font-size: var(--text-section);
 }
 
@@ -219,7 +276,7 @@ p {
 }
 
 .digits {
-  font-family: var(--font-number);
+  font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -238,7 +295,7 @@ p {
   flex-wrap: wrap;
   gap: 12px 24px;
   padding: 12px clamp(12px, 2vw, 24px);
-  background: var(--panel);
+  background: var(--paper-raised);
   border-bottom: 1px solid var(--line);
 }
 
@@ -251,8 +308,8 @@ p {
 
 .top .title {
   overflow-wrap: anywhere;
-  color: var(--gold);
-  font-size: var(--text-page);
+  color: var(--gamboge);
+  font-size: 1.75rem;
 }
 
 .top-resources {
@@ -268,7 +325,7 @@ p {
   align-content: start;
   min-width: 0;
   font-size: var(--text-meta);
-  color: var(--dim);
+  color: var(--ink-2);
 }
 
 .top .stat b {
@@ -291,13 +348,13 @@ p {
 }
 
 .turn-controls .season-setting {
-  color: var(--dim);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
 .shortcut-key {
   margin-inline-start: 4px;
-  font-family: var(--font-number);
+  font-family: var(--font-body);
 }
 
 .body {
@@ -311,7 +368,7 @@ p {
   flex-direction: column;
   gap: 3px;
   padding: 12px 8px;
-  background: var(--inset);
+  background: var(--paper-sunk);
   border-right: 1px solid var(--line);
   overflow: auto;
 }
@@ -323,10 +380,11 @@ p {
 }
 
 .nav button.on,
-.origin:has(input:checked) {
-  border-color: var(--gold);
-  color: var(--gold-hover);
-  background: var(--gold-wash);
+.origin:has(input:checked),
+button.is-selected {
+  border-color: var(--gamboge);
+  color: var(--gamboge);
+  background: var(--selection);
 }
 
 .main {
@@ -338,8 +396,8 @@ p {
 
 .card {
   min-width: 0;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   padding: 14px 16px;
 }
@@ -356,13 +414,13 @@ p {
   padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--inset);
+  background: var(--paper-sunk);
 }
 
 .notice.warning {
-  border-color: var(--red);
-  background: var(--red-wash);
-  color: var(--red);
+  border-color: var(--cinnabar);
+  background: var(--cinnabar-wash);
+  color: var(--cinnabar);
 }
 
 .game-over,
@@ -398,7 +456,7 @@ p {
 }
 
 .metric-title.digits {
-  font-family: var(--font-number);
+  font-family: var(--font-body);
 }
 
 .overview-records {
@@ -433,8 +491,8 @@ td {
 th {
   font-size: var(--text-meta);
   font-weight: 600;
-  background: var(--panel2);
-  color: var(--dim);
+  background: var(--paper-sunk);
+  color: var(--ink-2);
 }
 
 th:has(.inline-action) {
@@ -495,39 +553,39 @@ tr.click {
 
 tr.click:hover td,
 tr.click:focus-within td {
-  background: var(--panel2);
+  background: var(--paper-sunk);
 }
 
 tr.sel td {
-  background: var(--gold-wash);
+  background: var(--selection);
 }
 
 tr.me td {
-  color: var(--gold);
+  color: var(--gamboge);
 }
 
 .dim {
-  color: var(--dim);
+  color: var(--ink-2);
 }
 
 .faint {
-  color: var(--faint);
+  color: var(--ink-3);
 }
 
-.gold {
-  color: var(--gold);
+.gamboge {
+  color: var(--gamboge);
 }
 
-.red {
-  color: var(--red);
+.cinnabar {
+  color: var(--cinnabar);
 }
 
-.green {
-  color: var(--green);
+.malachite {
+  color: var(--malachite);
 }
 
-.blue {
-  color: var(--blue);
+.azurite {
+  color: var(--azurite);
 }
 
 .row {
@@ -556,28 +614,26 @@ tr.me td {
   height: 6px;
   min-width: 0;
   overflow: hidden;
-  border-radius: 3px;
-  background: var(--inset);
+  background: var(--paper-sunk);
 }
 
 .bar > i {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 3px;
 }
 
 .tag {
   display: inline-block;
   padding: 1px 7px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--dim);
+  border-radius: var(--radius);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   white-space: nowrap;
 }
 
-.tag.gold {
-  color: var(--gold);
+.tag.gamboge {
+  color: var(--gamboge);
 }
 
 .log {
@@ -595,13 +651,13 @@ tr.me td {
 }
 
 .log .e.imp {
-  color: var(--gold-hover);
+  color: var(--gamboge);
 }
 
 .log .k,
 .log .t {
   margin-right: 8px;
-  color: var(--faint);
+  color: var(--ink-3);
   font-size: var(--text-meta);
 }
 
@@ -609,8 +665,8 @@ tr.me td {
   margin: 5px 0;
   padding: 8px 12px;
   border-left: 2px solid var(--line);
-  background: var(--inset);
-  color: var(--dim);
+  background: var(--paper-sunk);
+  color: var(--ink-2);
   font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -619,7 +675,7 @@ tr.me td {
 summary {
   width: fit-content;
   max-width: 100%;
-  color: var(--gold);
+  color: var(--gamboge);
   font-weight: 600;
   cursor: pointer;
 }
@@ -632,9 +688,9 @@ summary {
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-left: 1px solid var(--control-line);
-  background: var(--panel);
-  box-shadow: var(--shadow);
+  border: 2px solid var(--line-strong);
+  background: var(--paper-raised);
+  box-shadow: var(--engraving-shadow);
 }
 
 .drawer-heading {
@@ -647,11 +703,22 @@ summary {
   max-height: calc(100dvh - 24px);
   overflow: auto;
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow: var(--engraving-shadow);
+}
+
+.drawer,
+.confirm-dialog,
+.start-form {
+  outline: 1px solid var(--line);
+  outline-offset: -6px;
+}
+
+.confirm-dialog {
+  border: 2px solid var(--line-strong);
 }
 
 .confirm-dialog::backdrop {
-  background: #090d0ac9;
+  background: var(--scrim);
 }
 
 .confirm-actions {
@@ -664,7 +731,8 @@ summary {
 
 .trend-chart {
   display: block;
-  color: var(--dim);
+  min-width: 600px;
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -675,7 +743,7 @@ summary {
 }
 
 .kv > :nth-child(odd) {
-  color: var(--dim);
+  color: var(--ink-2);
 }
 
 .toast {
@@ -686,19 +754,18 @@ summary {
   width: max-content;
   max-width: calc(100% - 24px);
   padding: 8px 14px;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--gamboge);
   border-radius: var(--radius);
-  background: var(--gold-wash);
-  color: var(--gold-hover);
-  box-shadow: var(--shadow);
+  background: var(--selection);
+  color: var(--gamboge);
   overflow-wrap: anywhere;
   pointer-events: none;
 }
 
 .toast.error {
-  border-color: var(--red);
-  background: var(--red-wash);
-  color: var(--red);
+  border-color: var(--cinnabar);
+  background: var(--cinnabar-wash);
+  color: var(--cinnabar);
 }
 
 .save-menu {
@@ -710,11 +777,15 @@ summary {
   z-index: 2;
   inset: calc(100% + 8px) 0 auto auto;
   width: min(340px, calc(100vw - 24px));
-  box-shadow: var(--shadow);
+  box-shadow: var(--engraving-shadow);
 }
 
 .save-slot {
   margin-bottom: 6px;
+}
+
+.save-panel > label {
+  margin-block: 6px 10px;
 }
 
 .save-slot .sp {
@@ -744,14 +815,19 @@ summary {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background:
-    linear-gradient(180deg, transparent 30%, #131913b3 74%, var(--bg)),
-    url('/art/mountain-gate.webp') var(--inset);
+    linear-gradient(
+      180deg,
+      transparent 24%,
+      color-mix(in srgb, var(--cover-ground) 82%, transparent) 55%,
+      var(--cover-ground)
+    ),
+    url('/art/mountain-gate.webp') var(--paper-sunk);
   background-position: center 57%;
   background-size: cover;
 }
 
 .start-cover h1 {
-  color: var(--ink);
+  color: var(--cover-ink);
   font-size: clamp(2.5rem, 5vw, 5rem);
   letter-spacing: 0.08em;
 }
@@ -759,7 +835,7 @@ summary {
 .start-cover p {
   max-width: 26em;
   margin-bottom: 0;
-  color: var(--ink);
+  color: var(--cover-ink);
 }
 
 .start-form {
@@ -784,7 +860,7 @@ summary {
 
 .start-form legend {
   padding: 0 0 8px;
-  color: var(--gold);
+  color: var(--gamboge);
   font: 700 var(--text-section) / 1.35 var(--font-title);
 }
 
@@ -793,13 +869,13 @@ summary {
   align-content: start;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--control-line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  background: var(--inset);
+  background: var(--paper-sunk);
 }
 
 .origin:hover {
-  border-color: var(--gold);
+  border-color: var(--gamboge);
 }
 
 .origin-name {
@@ -836,7 +912,7 @@ summary {
 .bracket .m {
   padding: 6px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   text-align: start;
   font-size: var(--text-meta);
 }
@@ -846,11 +922,11 @@ summary {
 }
 
 .bracket .m .w {
-  color: var(--gold);
+  color: var(--gamboge);
 }
 
 .bracket .m.mine {
-  border-color: var(--gold);
+  border-color: var(--gamboge);
 }
 
 .tutorial {
@@ -859,7 +935,7 @@ summary {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  border-left: 3px solid var(--gold);
+  border-left: 3px solid var(--gamboge);
 }
 
 .tutorial p {
@@ -883,8 +959,8 @@ summary {
 
 .finance .grid > div {
   padding: 12px;
-  border-radius: 6px;
-  background: var(--inset);
+  border-radius: var(--radius);
+  background: var(--paper-sunk);
 }
 
 .finance h4 {
@@ -909,7 +985,7 @@ summary {
 .creation-form label {
   display: grid;
   gap: 4px;
-  color: var(--dim);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
@@ -1043,7 +1119,7 @@ summary {
   }
 
   .drawer {
-    border-left: 0;
+    border-inline: 0;
   }
 }
 
@@ -1065,4 +1141,17 @@ summary {
   button {
     transition: none;
   }
+}
+
+.narrative,
+.log .e {
+  font-family: var(--font-title);
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.disciple-name {
+  font-family: var(--font-title);
+  font-size: var(--text-section);
+  font-weight: 400;
 }
