@@ -377,11 +377,26 @@ const schema = object({
     ),
   }),
   portraits: object({
-    FACES: list(object({ ...portraitOutline, gender: portraitGender }), 2, 256),
-    BROWS: list(object(portraitOutline), 1, 256),
-    EYES: list(object(portraitOutline), 1, 256),
+    FACES: list(
+      object({
+        id,
+        gender: portraitGender,
+        cheek: optional(int(90, 105)),
+        jaw: optional(int(110, 129)),
+        chin: optional(int(117, 132)),
+        d: optional(portraitPath),
+      }),
+      2,
+      256,
+    ),
+    BROWS: list(object({ ...portraitOutline, gender: optional(portraitGender), aged: optional(portraitPath) }), 1, 256),
+    EYES: list(object({ ...portraitOutline, gender: optional(portraitGender), lower: optional(portraitPath) }), 1, 256),
     NOSES: list(object(portraitOutline), 1, 256),
-    MOUTHS: list(object(portraitOutline), 1, 256),
+    MOUTHS: list(
+      object({ ...portraitOutline, gender: optional(portraitGender), lower: optional(portraitPath) }),
+      1,
+      256,
+    ),
     HAIR: list(
       object({
         id,
@@ -390,6 +405,7 @@ const schema = object({
         front: portraitPath,
         strokes: portraitPath,
         fall: optional(portraitPath),
+        updo: optional(bool),
       }),
       2,
       256,
@@ -478,11 +494,15 @@ export function validateGameData(input: unknown): asserts input is GameData {
   for (const [table, parts] of Object.entries(portraits))
     unique<{ id: string }>(parts, (x) => x.id, `portraits.${table}`);
   for (const gender of ['男', '女']) {
-    for (const table of ['FACES', 'HAIR'] as const) {
-      if (!portraits[table].some((x) => x.gender === gender)) invalid(`portraits.${table}`, `缺少${gender}性部件`);
+    for (const table of ['FACES', 'BROWS', 'EYES', 'MOUTHS', 'HAIR'] as const) {
+      if (!portraits[table].some((x) => !x.gender || x.gender === gender))
+        invalid(`portraits.${table}`, `缺少${gender}性部件`);
     }
   }
-  if (!portraits.HEADWEAR.some((x) => x.rank === '外门')) invalid('portraits.HEADWEAR', '缺少外门冠饰');
+  if (!portraits.HAIR.some((x) => x.gender === '女' && x.updo)) invalid('portraits.HAIR', '缺少女子挽髻部件');
+  for (const rank of ranks) {
+    if (!portraits.HEADWEAR.some((x) => x.rank === rank)) invalid('portraits.HEADWEAR', `缺少${rank}冠饰`);
+  }
   for (const alignment of ['正', '中', '邪']) {
     if (!portraits.CLOTHS.some((x) => x.alignment === alignment)) invalid('portraits.CLOTHS', `缺少${alignment}派衣色`);
   }

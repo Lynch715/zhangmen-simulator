@@ -76,14 +76,40 @@ function specimens(seed: number) {
   ).sort((a, b) => a.order - b.order);
 }
 
+const referenceDisciple: Disciple = {
+  ...specimens(DEFAULT_SEED)[0].d,
+  id: 'gongbi-life-3',
+  name: '沈清岚',
+  gender: '女',
+  rank: '亲传',
+  realm: 2,
+  injury: 0,
+  alive: true,
+};
+const ageExamples = [18, 45, 70].map((age) => ({ ...referenceDisciple, age }));
+const genderExamples = (['男', '女'] as const).map((gender) => ({
+  ...referenceDisciple,
+  id: 'gongbi-pair',
+  name: gender === '男' ? '男像' : '女像',
+  gender,
+  age: 23,
+}));
+
 export function PortraitGallery() {
   const [seed, setSeed] = useState(readSeed);
   const samples = specimens(seed);
+  const avatars = [
+    ...genderExamples,
+    ageExamples[1],
+    ageExamples[2],
+    samples.find(({ d }) => d.injury >= 70)!.d,
+    samples.find(({ d }) => !d.alive)!.d,
+  ];
   return (
     <main className="portrait-gallery">
       <header className="portrait-gallery-header">
         <div>
-          <h1>立绘样张</h1>
+          <h1>工笔立绘样张</h1>
           <p className="dim">
             24 名弟子 · 样张种子 <span className="digits">{seed}</span>
           </p>
@@ -106,7 +132,49 @@ export function PortraitGallery() {
         </div>
       </header>
 
-      <ul className="portrait-gallery-grid" aria-label="弟子立绘样张">
+      <div className="portrait-comparisons">
+        <section aria-labelledby="portrait-ages">
+          <h2 className="title-slip" id="portrait-ages">
+            同人对比
+          </h2>
+          <div className="portrait-comparison-row">
+            {ageExamples.map((d) => (
+              <figure key={d.age}>
+                <Portrait disciple={d} size="drawer" alignment="正" />
+                <figcaption className="meta dim">{d.age} 岁</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+        <section aria-labelledby="portrait-genders">
+          <h2 className="title-slip" id="portrait-genders">
+            男女对照
+          </h2>
+          <div className="portrait-comparison-row">
+            {genderExamples.map((d) => (
+              <figure key={d.gender}>
+                <Portrait disciple={d} size="drawer" alignment="正" />
+                <figcaption className="meta dim">{d.gender} · 23 岁</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+        <section aria-labelledby="portrait-avatars">
+          <h2 className="title-slip" id="portrait-avatars">
+            40 px 名单头像
+          </h2>
+          <div className="portrait-avatar-row">
+            {avatars.map((d) => (
+              <Portrait key={`${d.id}-${d.gender}-${d.age}`} disciple={d} size="avatar" />
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <h2 className="title-slip" id="portrait-samples">
+        随机样张
+      </h2>
+      <ul className="portrait-gallery-grid" aria-labelledby="portrait-samples">
         {samples.map(({ d, alignment }) => {
           const condition = !d.alive ? '已故' : d.injury >= 70 ? '重伤' : d.injury >= 40 ? '负伤' : '';
           return (
@@ -114,7 +182,7 @@ export function PortraitGallery() {
               <figure className="portrait-sample">
                 <Portrait disciple={d} size="drawer" alignment={alignment} />
                 <figcaption>
-                  <h2>{d.name}</h2>
+                  <h3>{d.name}</h3>
                   <div className="meta dim">
                     {d.gender} · {d.age} 岁 · {d.rank}
                   </div>

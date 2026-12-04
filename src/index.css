@@ -1356,38 +1356,35 @@ table .reckon-body {
 }
 
 .portrait {
-  --portrait-paper: #e9dec5;
-  --portrait-ink: #302923;
+  --portrait-paper: #ebe1cb;
+  --portrait-ink: #2a2520;
   --portrait-mourning: #292522;
-  --portrait-wash: #b0a17b;
-  --portrait-land: #878473;
-  --portrait-wash-light: #e9ddbd;
-  --portrait-skin-warm: #dbb58e;
-  --portrait-skin-wheat: #cba17a;
-  --portrait-skin-pale: #e1c4a5;
-  --portrait-skin-ashen: #c3bbac;
-  --portrait-warm-shade: #a76f50;
-  --portrait-lip: #885c4b;
-  --portrait-hair-dark: #39322c;
-  --portrait-hair-salt: #554f46;
-  --portrait-hair-silver: #b3aa98;
-  --portrait-hair-strokes-dark: #7a6b58;
-  --portrait-hair-strokes-salt: #a29a87;
-  --portrait-hair-strokes-silver: #71685a;
-  --portrait-azurite: #526e72;
-  --portrait-malachite: #6c795a;
-  --portrait-ochre: #a47753;
-  --portrait-tea: #89705d;
-  --portrait-indigo: #6c6375;
-  --portrait-charcoal: #625e58;
-  --portrait-linen: #c9b38e;
-  --portrait-bandage: #eee1c6;
-  --portrait-cloth: #837d67;
-  --portrait-wood: #83684c;
-  --portrait-jade: #86916d;
-  --portrait-brass: #bfa065;
+  --portrait-skin-warm: #f3e5cd;
+  --portrait-skin-wheat: #f2e3c9;
+  --portrait-skin-pale: #f6e9d4;
+  --portrait-skin-ashen: #e4ded2;
+  --portrait-rouge: #d9907a;
+  --portrait-lip: #a8352a;
+  --portrait-hair-dark: #24201c;
+  --portrait-hair-salt: #38322c;
+  --portrait-hair-silver: #b6afa5;
+  --portrait-hair-strand: #6b6258;
+  --portrait-brow-aged: #8a8378;
+  --portrait-azurite: #4f6f78;
+  --portrait-malachite: #55684a;
+  --portrait-ochre: #946b4f;
+  --portrait-tea: #7a5a3c;
+  --portrait-indigo: #6a5a78;
+  --portrait-charcoal: #544e48;
+  --portrait-linen: #ede3cf;
+  --portrait-bandage: #f2e9d7;
+  --portrait-band: color-mix(in srgb, var(--portrait-robe) 72%, var(--portrait-ink));
+  --portrait-binding: #3a332c;
+  --portrait-crown: #4a4038;
+  --portrait-wood: #78593e;
+  --portrait-jade: #788b64;
+  --portrait-brass: #9c7a2f;
 
-  position: relative;
   display: inline-block;
   width: var(--portrait-width);
   max-width: 100%;
@@ -1395,16 +1392,6 @@ table .reckon-body {
   aspect-ratio: 4 / 5;
   border: 1px solid var(--line-strong);
   background: var(--portrait-paper);
-}
-
-.portrait::after {
-  position: absolute;
-  inset: 0;
-  background: url('/art/paper.webp') repeat;
-  opacity: 0.05;
-  mix-blend-mode: multiply;
-  pointer-events: none;
-  content: '';
 }
 
 .portrait svg {
@@ -1426,8 +1413,34 @@ table .reckon-body {
 }
 
 .portrait--deceased {
+  --portrait-paper: #e5e5e5;
+  --portrait-ink: #292929;
+  --portrait-skin-warm: #e6e6e6;
+  --portrait-skin-wheat: #e3e3e3;
+  --portrait-skin-pale: #eaeaea;
+  --portrait-skin-ashen: #dcdcdc;
+  --portrait-lip: #626262;
+  --portrait-rouge: #a0a0a0;
+  --portrait-hair-dark: #222222;
+  --portrait-hair-salt: #393939;
+  --portrait-hair-silver: #afafaf;
+  --portrait-hair-strand: #636363;
+  --portrait-brow-aged: #858585;
+  --portrait-azurite: #666666;
+  --portrait-malachite: #606060;
+  --portrait-ochre: #787878;
+  --portrait-tea: #606060;
+  --portrait-indigo: #636363;
+  --portrait-charcoal: #515151;
+  --portrait-linen: #e5e5e5;
+  --portrait-bandage: #e8e8e8;
+  --portrait-binding: #363636;
+  --portrait-crown: #414141;
+  --portrait-wood: #616161;
+  --portrait-jade: #858585;
+  --portrait-brass: #808080;
+
   border: 2px solid var(--portrait-mourning);
-  filter: grayscale(0.92);
 }
 
 .portrait-gallery {
@@ -1467,11 +1480,49 @@ table .reckon-body {
   text-underline-offset: 0.25em;
 }
 
+.portrait-comparisons {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 16px 32px;
+  margin-block: 18px 14px;
+}
+
+.portrait-comparison-row,
+.portrait-avatar-row {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+
+.portrait-comparison-row figure {
+  flex: 0 1 180px;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.portrait-comparison-row .portrait,
+.portrait-avatar-row .portrait {
+  display: block;
+}
+
+.portrait-comparison-row figcaption {
+  margin-top: 3px;
+}
+
+.portrait-avatar-row {
+  flex-wrap: wrap;
+}
+
+.portrait-gallery h2 {
+  font-size: var(--text-section);
+}
+
 .portrait-gallery-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 16px clamp(10px, 1.6vw, 20px);
-  margin: 20px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1488,9 +1539,9 @@ table .reckon-body {
   width: 100%;
 }
 
-.portrait-sample h2 {
+.portrait-sample h3 {
   margin: 6px 0 2px;
-  font-size: var(--text-section);
+  color: var(--ink);
 }
 
 .portrait-sample-state {
@@ -1515,6 +1566,10 @@ table .reckon-body {
 }
 
 @media (max-width: 580px) {
+  .portrait-comparisons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .portrait-gallery-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
