@@ -1,0 +1,270 @@
+{
+  "ASPIRATIONS": [
+    {
+      "id": "reach-third",
+      "title": "跻身三流",
+      "goal": {
+        "kind": "realm",
+        "level": 1
+      },
+      "years": 3,
+      "weight": 8,
+      "attribute": "gengu",
+      "traits": [
+        "勤奋",
+        "沉稳"
+      ],
+      "rewardTrait": "勤奋"
+    },
+    {
+      "id": "reach-second",
+      "title": "晋入二流",
+      "goal": {
+        "kind": "realm",
+        "level": 2
+      },
+      "years": 6,
+      "weight": 9,
+      "attribute": "gengu",
+      "traits": [
+        "勤奋",
+        "孤僻"
+      ],
+      "rewardTrait": "沉稳"
+    },
+    {
+      "id": "reach-first",
+      "title": "十年内入一流",
+      "goal": {
+        "kind": "realm",
+        "level": 3
+      },
+      "years": 10,
+      "weight": 10,
+      "attribute": "wuxing",
+      "traits": [
+        "勤奋",
+        "武痴"
+      ],
+      "rewardTrait": "沉稳"
+    },
+    {
+      "id": "reach-peak",
+      "title": "登临绝顶",
+      "goal": {
+        "kind": "realm",
+        "level": 4
+      },
+      "weight": 4,
+      "attribute": "gengu",
+      "traits": [
+        "勤奋",
+        "沉稳"
+      ],
+      "rewardTrait": "沉稳"
+    },
+    {
+      "id": "master-sword",
+      "title": "一门剑法练至满层",
+      "goal": {
+        "kind": "skill",
+        "type": "剑法"
+      },
+      "years": 8,
+      "weight": 8,
+      "attribute": "wuxing",
+      "traits": [
+        "聪慧",
+        "武痴"
+      ],
+      "rewardTrait": "勤奋"
+    },
+    {
+      "id": "master-saber",
+      "title": "一门刀法练至满层",
+      "goal": {
+        "kind": "skill",
+        "type": "刀法"
+      },
+      "years": 8,
+      "weight": 8,
+      "attribute": "bili",
+      "traits": [
+        "武痴",
+        "豪爽"
+      ],
+      "rewardTrait": "勤奋"
+    },
+    {
+      "id": "master-palm",
+      "title": "一门拳掌练至满层",
+      "goal": {
+        "kind": "skill",
+        "type": "拳掌"
+      },
+      "years": 8,
+      "weight": 8,
+      "attribute": "bili",
+      "traits": [
+        "好胜",
+        "武痴"
+      ],
+      "rewardTrait": "勤奋"
+    },
+    {
+      "id": "master-lightness",
+      "title": "一门轻功练至满层",
+      "goal": {
+        "kind": "skill",
+        "type": "轻功"
+      },
+      "years": 8,
+      "weight": 8,
+      "attribute": "shenfa",
+      "traits": [
+        "聪慧",
+        "孤僻"
+      ],
+      "rewardTrait": "勤奋"
+    },
+    {
+      "id": "master-inner",
+      "title": "一门内功练至满层",
+      "goal": {
+        "kind": "skill",
+        "type": "内功"
+      },
+      "years": 8,
+      "weight": 9,
+      "attribute": "xinxing",
+      "traits": [
+        "沉稳",
+        "武痴"
+      ],
+      "rewardTrait": "沉稳"
+    },
+    {
+      "id": "tourney-eight",
+      "title": "打进武林大会八强",
+      "goal": {
+        "kind": "tournament",
+        "place": 8
+      },
+      "years": 10,
+      "weight": 6,
+      "attribute": "shenfa",
+      "traits": [
+        "好胜",
+        "侠义"
+      ],
+      "rewardTrait": "豪爽"
+    },
+    {
+      "id": "tourney-four",
+      "title": "打进武林大会四强",
+      "goal": {
+        "kind": "tournament",
+        "place": 4
+      },
+      "weight": 3,
+      "attribute": "bili",
+      "traits": [
+        "好胜",
+        "武痴"
+      ],
+      "rewardTrait": "豪爽"
+    },
+    {
+      "id": "rank-inner",
+      "title": "晋为内门弟子",
+      "goal": {
+        "kind": "rank",
+        "rank": "内门"
+      },
+      "years": 4,
+      "weight": 8,
+      "attribute": "xinxing",
+      "traits": [
+        "忠厚",
+        "勤奋"
+      ],
+      "rewardTrait": "忠厚"
+    },
+    {
+      "id": "rank-direct",
+      "title": "成为亲传弟子",
+      "goal": {
+        "kind": "rank",
+        "rank": "亲传"
+      },
+      "years": 8,
+      "weight": 7,
+      "attribute": "wuxing",
+      "traits": [
+        "忠厚",
+        "好胜"
+      ],
+      "rewardTrait": "忠厚"
+    },
+    {
+      "id": "rank-elder",
+      "title": "做到门中长老",
+      "goal": {
+        "kind": "rank",
+        "rank": "长老"
+      },
+      "weight": 5,
+      "attribute": "xinxing",
+      "traits": [
+        "忠厚",
+        "沉稳"
+      ],
+      "rewardTrait": "忠厚"
+    },
+    {
+      "id": "win-three",
+      "title": "赢下三场交手",
+      "goal": {
+        "kind": "wins",
+        "count": 3
+      },
+      "years": 8,
+      "weight": 8,
+      "attribute": "bili",
+      "traits": [
+        "好胜",
+        "豪爽"
+      ],
+      "rewardTrait": "豪爽"
+    },
+    {
+      "id": "avenge-master",
+      "title": "为亡师报仇",
+      "goal": {
+        "kind": "revenge"
+      },
+      "weight": 1,
+      "attribute": "xinxing",
+      "traits": [
+        "忠厚",
+        "侠义"
+      ],
+      "rewardTrait": "沉稳"
+    },
+    {
+      "id": "find-family",
+      "title": "寻回失散的亲人",
+      "goal": {
+        "kind": "quest",
+        "questId": "lost-family"
+      },
+      "weight": 5,
+      "attribute": "fuyuan",
+      "traits": [
+        "侠义",
+        "忠厚"
+      ],
+      "rewardTrait": "豪爽"
+    }
+  ]
+}
