@@ -28,12 +28,15 @@ import { TrainingPanel } from './TrainingPanel';
 
 const find = (g: GameState, id: string) => g.disciples.find((d) => d.id === id)!;
 const percent = (value: number) => Math.round(value * 1000) / 10;
-const VIEW_KEY = 'zhangmen-disciple-view';
 type DiscipleView = 'dossier' | 'ledger';
+
+function viewKey() {
+  return import.meta.env.MODE === 'portal' ? 'zhangmen-simulator:disciple-view' : 'zhangmen-disciple-view';
+}
 
 function readView(): DiscipleView {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'ledger' ? 'ledger' : 'dossier';
+    return localStorage.getItem(viewKey()) === 'ledger' ? 'ledger' : 'dossier';
   } catch {
     return 'dossier';
   }
@@ -87,7 +90,7 @@ export function Disciples() {
   const selectView = (next: DiscipleView) => {
     setView(next);
     try {
-      localStorage.setItem(VIEW_KEY, next);
+      localStorage.setItem(viewKey(), next);
     } catch {
       // 存储受限时在当前页面保留选择。
     }

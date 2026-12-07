@@ -173,8 +173,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', h);
   });
 
-  const openSave = (save: GameState) => {
-    setG(prepareSave(save));
+  const openSave = (save: GameState, persist = false) => {
+    const prepared = prepareSave(save);
+    if (persist) saveGame(prepared);
+    setG(prepared);
     setDrawer(null);
     setTab('总览');
   };
@@ -184,6 +186,7 @@ export default function App() {
       <Start
         initialError={initial.error}
         onLoad={openSave}
+        onImport={(save) => openSave(save, true)}
         onStart={(name, leader, origin, seed, mod) => {
           activateGameData(mod);
           const save = newGame(name, leader, origin, seed);
@@ -342,6 +345,44 @@ export default function App() {
   );
 }
 
+function SaveImport({
+  label,
+  onLoad,
+  onError,
+}: {
+  label: string;
+  onLoad: (save: GameState) => void;
+  onError: (error: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button className="small quiet" onClick={() => input.current?.click()}>
+        {label}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept=".json,application/json"
+        aria-label="游戏存档文件"
+        hidden
+        onChange={async (event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (!file) return;
+          try {
+            const save = migrateSave(JSON.parse(await file.text()));
+            if (!save) throw new Error('存档版本或格式不受支持');
+            onLoad(save);
+          } catch (error) {
+            onError(`无法导入存档：${(error as Error).message}`);
+          }
+        }}
+      />
+    </>
+  );
+}
+
 function SaveMenu({
   g,
   onLoad,
@@ -360,7 +401,6 @@ function SaveMenu({
   const { ask } = useGame();
   const [error, setError] = useState('');
   const saves = listSaves();
-  const file = useRef<HTMLInputElement>(null);
   return (
     <div className="save-menu">
       <button
@@ -431,27 +471,12 @@ function SaveMenu({
             >
               导出文件
             </button>
-            <button className="small quiet" onClick={() => file.current?.click()}>
-              导入文件
-            </button>
-            <input
-              ref={file}
-              type="file"
-              accept=".json"
-              hidden
-              onChange={async (e) => {
-                const f = e.currentTarget.files?.[0];
-                e.currentTarget.value = '';
-                if (f) {
-                  try {
-                    const loaded = migrateSave(JSON.parse(await f.text()));
-                    if (!loaded) throw new Error('存档版本或格式不受支持');
-                    onLoad(loaded);
-                    onClose();
-                  } catch (error) {
-                    setError(`无法导入存档：${(error as Error).message}`);
-                  }
-                }
+            <SaveImport
+              label="导入文件"
+              onError={setError}
+              onLoad={(save) => {
+                onLoad(save);
+                onClose();
               }}
             />
             <span className="sp" />
@@ -486,10 +511,12 @@ function SaveMenu({
 function Start({
   initialError,
   onLoad,
+  onImport,
   onStart,
 }: {
   initialError: string;
   onLoad: (g: GameState) => void;
+  onImport: (g: GameState) => void;
   onStart: (name: string, leader: string, origin: Alignment, seed?: number, mod?: GameMod) => void;
 }) {
   const [name, setName] = useState('青云门');
@@ -544,6 +571,7 @@ function Start({
         <div className="row">
           <ThemeSetting />
           <span className="sp" />
+          <SaveImport label="导入存档" onLoad={onImport} onError={setError} />
           <button className="small quiet" onClick={() => modFile.current?.click()}>
             导入 mod JSON
           </button>

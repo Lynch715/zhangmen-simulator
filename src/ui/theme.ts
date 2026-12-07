@@ -1,10 +1,12 @@
 export type Theme = 'paper' | 'night';
 
-const THEME_KEY = 'zhangmen-theme';
+function themeKey() {
+  return import.meta.env.MODE === 'portal' ? 'zhangmen-simulator:theme' : 'zhangmen-theme';
+}
 
 export function readTheme(): Theme {
   try {
-    if (localStorage.getItem(THEME_KEY) === 'night') return 'night';
+    if (localStorage.getItem(themeKey()) === 'night') return 'night';
   } catch {
     // 储存受限时使用纸本。
   }
@@ -17,7 +19,7 @@ export function applyTheme(theme: Theme) {
 
 export function storeTheme(theme: Theme) {
   try {
-    localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(themeKey(), theme);
   } catch {
     // 当前页面继续使用所选主题。
   }

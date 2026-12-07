@@ -1,0 +1,15 @@
+{
+  "slug": "zhangmen-simulator",
+  "buildDir": "dist",
+  "entry": "index.html",
+  "include": [
+    "index.html",
+    "assets/",
+    "art/",
+    "data/",
+    "fonts/noto-serif-sc.woff2",
+    "fonts/wenkai.woff2",
+    "fonts/licenses.json"
+  ],
+  "build": ["npm", "run", "build:portal"]
+}

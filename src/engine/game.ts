@@ -386,17 +386,29 @@ export function exchangeSkill(g: GameState, rid: string, sid: string) {
 }
 
 // ===== 存档 =====
-const KEY = 'zhangmen-saves';
+const previewVersion =
+  import.meta.env?.MODE === 'portal' &&
+  typeof document !== 'undefined' &&
+  document.querySelector<HTMLMetaElement>('meta[name="dadada-game-preview"]')?.content === 'yes'
+    ? document.querySelector<HTMLMetaElement>('meta[name="dadada-game-version"]')?.content
+    : undefined;
+function saveKey() {
+  return import.meta.env?.MODE === 'portal'
+    ? previewVersion
+      ? `zhangmen-simulator:preview:${previewVersion}:saves`
+      : 'zhangmen-simulator:saves'
+    : 'zhangmen-saves';
+}
 export function saveGame(g: GameState, slot = 'auto') {
   const all = listSaveSlots();
   all[slot] = { time: Date.now(), name: g.sectName, turn: g.turn, data: g };
-  localStorage.setItem(KEY, JSON.stringify(all));
+  localStorage.setItem(saveKey(), JSON.stringify(all));
 }
 type SaveSlot = { time: number; name: string; turn: number; data: GameState };
 
 function listSaveSlots(): Record<string, SaveSlot> {
   try {
-    const saves = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    const saves = JSON.parse(localStorage.getItem(saveKey()) ?? '{}');
     return saves && typeof saves === 'object' && !Array.isArray(saves) ? saves : {};
   } catch {
     return {};
@@ -409,7 +421,7 @@ export function listSaves(): Record<string, Pick<SaveSlot, 'time' | 'name' | 'tu
 export function clearAutoSave() {
   const saves = listSaveSlots();
   delete saves.auto;
-  localStorage.setItem(KEY, JSON.stringify(saves));
+  localStorage.setItem(saveKey(), JSON.stringify(saves));
 }
 
 export function loadGame(slot: string): GameState | null {

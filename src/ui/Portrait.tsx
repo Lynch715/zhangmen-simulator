@@ -9,6 +9,14 @@ const CROWN = 'M70 53L72 37H88L90 53Z';
 const HEAD = 'translate(80 124) scale(1.15) translate(-80 -124)';
 const AVATAR_VIEW = '32 18 136 170';
 
+function clipRef(id: string) {
+  // 门户入口的 <base> 指向版本资源，裁切路径仍属于入口内的 SVG。
+  if (typeof document !== 'undefined' && document.querySelector('base')) {
+    return `url("${document.URL.split('#')[0]}#${id}")`;
+  }
+  return `url(#${id})`;
+}
+
 function Symmetric({ children }: { children: ReactNode }) {
   return (
     <>
@@ -86,7 +94,7 @@ export function Portrait({
           <g transform="translate(0 -8)">
             {outline(male ? 'M72 110V144H88V110Z' : 'M73 109V144H87V109Z', skin, 0.96)}
             {outline(body, robe)}
-            <g clipPath={`url(#${robeClip})`}>
+            <g clipPath={clipRef(robeClip)}>
               {line(p.collar.facing, 8.92)}
               {line(p.collar.facing, 7, 1, paint('linen'))}
               {line(p.collar.fold, 5, 1, paint('binding'))}
@@ -104,7 +112,7 @@ export function Portrait({
                 cy="90.6"
                 r={male ? 2.4 : 2.8}
                 fill={ink}
-                clipPath={p.eyes.aperture ? `url(#${eyeClip})` : undefined}
+                clipPath={p.eyes.aperture ? clipRef(eyeClip) : undefined}
               />
               {line(p.eyes.d, 1.7, p.eyeInk)}
               {!small && p.eyes.lower && line(p.eyes.lower, 0.7, 0.6)}
